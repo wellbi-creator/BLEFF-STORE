@@ -71,49 +71,6 @@ function base32Decode(input: string): Uint8Array {
   return new Uint8Array(output);
 }
 
-async function verifyInitData(initData: string, botToken: string) {
-  if (!initData || initData.length > 12_000) return null;
-  const params = new URLSearchParams(initData);
-  const entries = Array.from(params.entries());
-  if (entries.length < 2 || params.getAll("hash").length !== 1) return null;
-  const seen = new Set<string>();
-  for (const [key] of entries) {
-    if (seen.has(key)) return null;
-    seen.add(key);
-  }
-  const hash = params.get("hash") ?? "";
-  if (!/^[a-f0-9]{64}$/i.test(hash)) return null;
-  const dataCheckString = entries
-    .filter(([key]) => key !== "hash")
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n");
-  const encoder = new TextEncoder();
-  const key1 = await crypto.subtle.importKey(
-    "raw", encoder.encode("WebAppData"),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const secret = await crypto.subtle.sign("HMAC", key1, encoder.encode(botToken));
-  const key2 = await crypto.subtle.importKey(
-    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const digest = new Uint8Array(await crypto.subtle.sign(
-    "HMAC", key2, encoder.encode(dataCheckString),
-  ));
-  if (!constantTimeEqual(toHex(digest), hash.toLowerCase())) return null;
-  const authDate = Number(params.get("auth_date"));
-  const now = Math.floor(Date.now() / 1000);
-  if (!Number.isSafeInteger(authDate) || authDate > now + 30 || now - authDate > 300) return null;
-  let user: Record<string, unknown>;
-  try {
-    user = JSON.parse(params.get("user") ?? "");
-  } catch {
-    return null;
-  }
-  if (!Number.isSafeInteger(user.id) || Number(user.id) <= 0) return null;
-  return user;
-}
-
 async function encryptionKey(): Promise<CryptoKey> {
   const encoded = Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY") ?? "";
   let raw: Uint8Array;
