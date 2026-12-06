@@ -7,6 +7,10 @@ create table if not exists public.game_product_categories (
 );
 create index if not exists game_product_categories_game_sort_idx on public.game_product_categories(game_id,sort_order,name);
 alter table public.game_product_categories enable row level security;
+drop policy if exists "no direct client access to game product categories" on public.game_product_categories;
+create policy "no direct client access to game product categories"
+on public.game_product_categories for all to anon,authenticated
+using (false) with check (false);
 revoke all on public.game_product_categories from public,anon,authenticated;
 alter table public.products add column if not exists game_product_category_id uuid references public.game_product_categories(id) on delete set null;
 create index if not exists products_game_product_category_idx on public.products(game_product_category_id);
