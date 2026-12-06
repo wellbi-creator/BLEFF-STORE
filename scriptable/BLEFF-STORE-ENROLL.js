@@ -12,7 +12,7 @@ async function askSecure(title, message, placeholder) {
   alert.addCancelAction("Отмена");
   alert.addAction("Продолжить");
   const choice = await alert.presentAlert();
-  if (choice !== 1) return null;
+  if (choice !== 0) return null;
   return alert.textFieldValue(0).trim();
 }
 
@@ -24,7 +24,7 @@ async function askCode() {
   alert.addCancelAction("Отмена");
   alert.addAction("Подтвердить");
   const choice = await alert.presentAlert();
-  if (choice !== 1) return null;
+  if (choice !== 0) return null;
   return alert.textFieldValue(0).trim();
 }
 
