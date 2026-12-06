@@ -37,7 +37,7 @@ async function adminApi(action,payload){
     throw e;
   }
 }
-const html = String.raw\`<!doctype html>
+const html = String.raw`<!doctype html>
 <html lang="ru"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#070a12"><title>BLEFF STORE ADMIN</title>
 <style>
@@ -89,7 +89,7 @@ async function logout(){try{await bridge('logout');}catch(e){}loginView();toast(
 async function loadDashboard(){try{data.dashboard=await bridge('api',{action:'dashboard.summary'});homeView();}catch(e){loginView();toast(e.message);}}
 window.openPage=openPage;window.homeView=homeView;window.editItem=editItem;window.selectItem=selectItem;window.closeModal=closeModal;window.showFields=showFields;window.editField=editField;window.changeOrder=changeOrder;window.supportStatus=supportStatus;window.logout=logout;
 loginView();bridge('boot').then(r=>{if(r&&r.authenticated)loadDashboard();}).catch(e=>toast(e.message));
-</script></body></html>\`;
+</script></body></html>`;
 
 const web = new WebView();
 web.shouldAllowRequest = async request => {
