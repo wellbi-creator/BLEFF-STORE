@@ -67,10 +67,14 @@ async function editProduct(p,categories){
  const description=await promptText("Описание","Описание товара",p?p.description:"");if(description===null)return;
  const image=await promptText("URL изображения","HTTPS-ссылка или пусто",p?p.image_url:"");if(image===null)return;
  const region=await promptText("Региональные ограничения","Укажи регион/условия или оставь пустым",p?p.region_restrictions:"");if(region===null)return;
+ const games=await api("games.list"),relevant=games.filter(g=>g.category_id===categories[ci].id);
+ const gameChoices=["Без привязки к игре"].concat(relevant.map(g=>g.name));
+ const gi=await choose("Игра / продукт",gameChoices);if(gi<0)return;
+ const gameId=gi===0?null:relevant[gi-1].id;
  const verified=await yesNo("Поставщик проверен?","Подтверждён ли поставщик и разрешён ли способ передачи?");
  const statuses=["draft","paused","active"],si=await choose("Статус товара",statuses.map(statusName));if(si<0)return;
  const status=statuses[si];if(status==="active"&&!verified)return await message("Публикация запрещена","Активировать товар можно только после проверки поставщика и способа передачи.");
- await api("products.save",{id:p?p.id:null,category_id:categories[ci].id,game_id:null,slug,name,description,image_url:image,price_stars:price,compare_at_stars:p?p.compare_at_stars:null,delivery_method:"manual",supplier_verified:verified,region_restrictions:region,status,is_featured:p?p.is_featured:false,sort_order:p?p.sort_order:0,metadata:p?p.metadata:{}});
+ await api("products.save",{id:p?p.id:null,category_id:categories[ci].id,game_id:gameId,slug,name,description,image_url:image,price_stars:price,compare_at_stars:p?p.compare_at_stars:null,delivery_method:"manual",supplier_verified:verified,region_restrictions:region,status,is_featured:p?p.is_featured:false,sort_order:p?p.sort_order:0,metadata:p?p.metadata:{}});
  await message("Готово","Товар сохранён.");
 }
 async function productsMenu(){
@@ -122,9 +126,9 @@ async function logout(){
 async function main(){
  if(!(await ensureLogin()))return;
  while(true){
-  const i=await choose("BLEFF STORE · ADMIN",["📊 Обзор","📦 Товары","🗂 Категории","🧾 Заказы","🎟 Промокоды","⚙️ Настройки","💬 Поддержка","📜 Журнал действий","🔒 Выйти"]);
+  const i=await choose("BLEFF STORE · ADMIN",["📊 Обзор","📦 Товары","🗂 Категории","🎮 Игры","🧩 Поля заказа","🖼 Баннеры","🧾 Заказы","🎟 Промокоды","⚙️ Настройки","💬 Поддержка","📜 Журнал действий","🔒 Выйти"]);
   if(i<0)return;
-  try{if(i===0)await dashboard();if(i===1)await productsMenu();if(i===2)await categoriesMenu();if(i===3)await ordersMenu();if(i===4)await promosMenu();if(i===5)await settingsMenu();if(i===6)await supportMenu();if(i===7)await auditMenu();if(i===8){await logout();return;}}
+  try{if(i===0)await dashboard();if(i===1)await productsMenu();if(i===2)await categoriesMenu();if(i===3)await gamesMenu();if(i===4)await productFieldsMenu();if(i===5)await bannersMenu();if(i===6)await ordersMenu();if(i===7)await promosMenu();if(i===8)await settingsMenu();if(i===9)await supportMenu();if(i===10)await auditMenu();if(i===11){await logout();return;}}
   catch(e){await message("Ошибка",String(e.message||e));}
  }
 }
