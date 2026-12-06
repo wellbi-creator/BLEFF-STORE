@@ -9,13 +9,24 @@ async function rpc<T>(url:string,key:string,name:string,payload:Record<string,un
  if(!r.ok)throw new Error("database_operation_failed");return await r.json() as T;
 }
 async function verify(token:string,secret:string):Promise<Record<string,unknown>|null>{
- const p=token.split(".");if(p.length!==3)return null;
- let claims:Record<string,unknown>;try{claims=JSON.parse(new TextDecoder().decode(unb64u(p[1])));}catch{return null;}
+ const p=token.split(".");
+ if(p.length!==3){console.warn("[admin-api] token_rejected:parts");return null;}
+ let claims:Record<string,unknown>;
+ try{claims=JSON.parse(new TextDecoder().decode(unb64u(p[1])));}
+ catch{console.warn("[admin-api] token_rejected:claims_decode");return null;}
  const now=Math.floor(Date.now()/1000);
- if(claims.iss!=="bleff-store-admin"||typeof claims.exp!=="number"||claims.exp<=now||typeof claims.iat!=="number"||claims.iat>now+30||typeof claims.sub!=="string"||typeof claims.sid!=="string"||typeof claims.jti!=="string")return null;
- const raw=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));if(raw.length!==32)return null;
+ if(claims.iss!=="bleff-store-admin"){console.warn("[admin-api] token_rejected:issuer");return null;}
+ if(typeof claims.exp!=="number"||claims.exp<=now){console.warn("[admin-api] token_rejected:expiry");return null;}
+ if(typeof claims.iat!=="number"||claims.iat>now+30){console.warn("[admin-api] token_rejected:issued_at");return null;}
+ if(typeof claims.sub!=="string"||typeof claims.sid!=="string"||typeof claims.jti!=="string"){console.warn("[admin-api] token_rejected:claims_shape");return null;}
+ let raw:Uint8Array;
+ try{raw=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));}
+ catch{console.error("[admin-api] signing_key_decode_failed");return null;}
+ if(raw.length!==32){console.error("[admin-api] signing_key_length_invalid",raw.length);return null;}
  const key=await crypto.subtle.importKey("raw",raw,{name:"HMAC",hash:"SHA-256"},false,["verify"]);
- return await crypto.subtle.verify("HMAC",key,unb64u(p[2]),new TextEncoder().encode(p[0]+"."+p[1]))?claims:null;
+ const valid=await crypto.subtle.verify("HMAC",key,unb64u(p[2]),new TextEncoder().encode(p[0]+"."+p[1]));
+ if(!valid)console.warn("[admin-api] token_rejected:signature");
+ return valid?claims:null;
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers});
