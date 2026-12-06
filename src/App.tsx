@@ -86,7 +86,7 @@ export default function App() {
 
   const gameFields = (gameName: string) => {
     const name = gameName.toLowerCase()
-    if (name === 'brawl stars') return [{ key: 'player_tag', label: 'Игровой тег Brawl Stars', placeholder: '#ABC123', hint: 'Укажи тег игрока из профиля. Пароль и коды Supercell ID не нужны.' }]
+    if (name === 'brawl stars' || name === 'clash of clans') return [{ key: 'supercell_id_email', label: 'Email Supercell ID', placeholder: 'name@example.com', hint: 'Укажи email, привязанный к Supercell ID. Пароль и коды подтверждения не запрашиваются.' }]
     if (name === 'pubg mobile') return [{ key: 'player_id', label: 'Игровой ID PUBG Mobile', placeholder: 'Например, 5123456789', hint: 'Введи числовой ID своего игрового аккаунта.' }]
     if (name === 'free fire') return [{ key: 'player_uid', label: 'UID Free Fire', placeholder: 'Введи свой UID', hint: 'UID можно посмотреть в профиле игры.' }]
     if (name === 'standoff 2') return [{ key: 'player_id', label: 'ID игрока Standoff 2', placeholder: 'Введи ID профиля', hint: 'Укажи ID игрового профиля, чтобы мы могли выполнить заказ.' }]
@@ -117,8 +117,8 @@ export default function App() {
       if (!onlyDigits(submittedFields.user_id ?? '', 5, 15)) { setCheckoutError('User ID должен содержать от 5 до 15 цифр.'); return }
       if (!onlyDigits(submittedFields.zone_id ?? '', 1, 6)) { setCheckoutError('Zone ID должен содержать от 1 до 6 цифр.'); return }
     }
-    if (game.toLowerCase() === 'brawl stars' && !/^#?[A-Za-z0-9]{3,20}$/.test(submittedFields.player_tag ?? '')) {
-      setCheckoutError('Проверь игровой тег. Допускаются буквы и цифры, можно с # в начале.'); return
+    if ((game.toLowerCase() === 'brawl stars' || game.toLowerCase() === 'clash of clans') && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(submittedFields.supercell_id_email ?? '')) {
+      setCheckoutError('Укажи корректный email Supercell ID.'); return
     }
     setCheckoutBusy(true); setCheckoutError(null); setCheckoutMessage(null)
     try {
@@ -132,7 +132,7 @@ export default function App() {
           product_not_available: 'Этот товар сейчас недоступен.',
           customer_field_required: 'Заполни данные игрового аккаунта.',
           customer_id_invalid: 'Проверь игровой ID.',
-          player_tag_invalid: 'Проверь игровой тег Brawl Stars.',
+          supercell_id_invalid: 'Проверь email Supercell ID.',
           telegram_auth_invalid_or_expired: 'Сессия Telegram устарела. Закрой и снова открой магазин.',
         }
         throw new Error(messages[result.error] ?? 'Не удалось создать счёт. Попробуй ещё раз.')
@@ -267,7 +267,7 @@ export default function App() {
                   {gameFields(selectedCategory.name).map((field) => (
                     <label className="checkout-field" key={field.key}>
                       <span>{field.label}</span>
-                      <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode="numeric" />
+                      <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode={field.key === 'supercell_id_email' ? 'email' : 'numeric'} type={field.key === 'supercell_id_email' ? 'email' : 'text'} />
                       <small>{field.hint}</small>
                     </label>
                   ))}
