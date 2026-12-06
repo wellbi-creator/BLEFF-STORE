@@ -191,7 +191,6 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
-  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
   const adminTelegramId = Deno.env.get("ADMIN_TELEGRAM_ID") ?? "";
   const bootstrapSecret = Deno.env.get("ADMIN_BOOTSTRAP_SECRET") ?? "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
