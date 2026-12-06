@@ -116,3 +116,98 @@ button { color: inherit; }
   object-fit: cover;
   border-radius: inherit;
 }
+
+
+/* Demo product catalog: display-only cards, never purchasable. */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.product-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #ffffff14;
+  border-radius: 17px;
+  background: linear-gradient(150deg, #14243b, #0d1728);
+  box-shadow: 0 10px 24px #0003, inset 0 1px #ffffff0a;
+}
+.product-image {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+  background: #101b2c;
+}
+.product-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.product-image > span:not(.demo-ribbon) {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  font-size: 42px;
+}
+.demo-ribbon {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 5px 8px;
+  border: 1px solid #ffcc6a55;
+  border-radius: 7px;
+  color: #ffd58a;
+  background: #3a2815e8;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .1em;
+}
+.product-copy { padding: 11px; }
+.product-copy > small {
+  display: block;
+  color: #79baff;
+  font-size: 8px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.product-copy > b {
+  display: block;
+  min-height: 31px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.product-copy p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  min-height: 42px;
+  margin: 7px 0 10px;
+  color: #8da0ba;
+  font-size: 8px;
+  line-height: 1.5;
+}
+.product-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid #ffffff12;
+}
+.product-price span { color: #8dc4ff; font-size: 12px; font-weight: 900; }
+.product-price em {
+  color: #f0bf72;
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 900;
+  text-align: right;
+}
+@media (max-width: 380px) {
+  .product-grid { gap: 8px; }
+  .product-image { height: 112px; }
+  .product-copy { padding: 9px; }
+}
