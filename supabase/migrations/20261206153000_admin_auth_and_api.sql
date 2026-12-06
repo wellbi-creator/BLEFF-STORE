@@ -121,14 +121,14 @@ begin
     select coalesce(jsonb_agg(
       to_jsonb(o)||jsonb_build_object(
         'items',(select coalesce(jsonb_agg(to_jsonb(i)),'[]'::jsonb) from private.order_items i where i.order_id=o.id),
-        'payment',(select to_jsonb(pm) from private.payments pm where pm.order_id=o.id order by pm.created_at desc limit 1)
+        'payment',(select jsonb_build_object('id',pm.id,'status',pm.status,'amount_stars',pm.amount_stars,'currency',pm.currency,'paid_at',pm.paid_at,'refunded_at',pm.refunded_at) from private.payments pm where pm.order_id=o.id order by pm.created_at desc limit 1)
       ) order by o.created_at desc),'[]'::jsonb)
     into v_result from (select * from private.orders order by created_at desc limit 100) o;
     return v_result;
   elsif p_action='orders.status' then
     v_id := (p_payload->>'id')::uuid;
     v_status := p_payload->>'status';
-    if v_status not in ('processing','completed','cancelled','refunded','failed') then raise exception 'invalid_order_status'; end if;
+    if v_status not in ('processing','completed','cancelled','failed') then raise exception 'invalid_order_status'; end if;
     select status into v_name from private.orders where id=v_id;
     update private.orders set status=v_status,updated_at=now(),
       completed_at=case when v_status='completed' then now() else completed_at end,
