@@ -72,13 +72,13 @@ function base32Decode(input: string): Uint8Array {
 }
 
 async function encryptionKey(): Promise<CryptoKey> {
-  const encoded = Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY") ?? "";
-  let raw: Uint8Array;
-  try {
-    raw = fromBase64(encoded);
-  } catch {
+  // Bitwarden-generated 32-character alphanumeric secret, used as 32 UTF-8 bytes.
+  // Do not Base64-decode: doing so would reduce the key length and entropy.
+  const rawSecret = Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY") ?? "";
+  if (!/^[A-Za-z0-9]{32}$/.test(rawSecret)) {
     throw new Error("invalid_encryption_key");
   }
+  const raw = new TextEncoder().encode(rawSecret);
   if (raw.length !== 32) throw new Error("invalid_encryption_key");
   return await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
