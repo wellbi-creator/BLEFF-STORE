@@ -1,69 +1,98 @@
-import { useEffect } from 'react'
-import { ArrowUpRight, Gamepad2, Gem, ShieldCheck, Sparkles } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, ArrowUpRight, Gamepad2, Gem, Search, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { initializeTelegram } from './lib/telegram'
-
-const categories = [
-  { name: 'Brawl Stars', detail: 'Gems и предложения', icon: '💎' },
-  { name: 'PUBG Mobile', detail: 'UC и наборы', icon: '🎯' },
-  { name: 'Free Fire', detail: 'Diamonds и membership', icon: '🔥' },
-  { name: 'Roblox', detail: 'Robux и подарки', icon: '🧊' },
-  { name: 'Standoff 2', detail: 'Gold', icon: '⚡' },
-  { name: 'Mobile Legends', detail: 'Diamonds и пропуски', icon: '🛡️' },
-  { name: 'Clash of Clans', detail: 'Gems и Gold Pass', icon: '🏰' },
-  { name: 'Genshin Impact', detail: 'Genesis Crystals', icon: '✨' },
-  { name: 'Telegram Premium', detail: 'Официальная подписка', icon: '⭐' },
-]
+import { STORE_CATEGORIES } from './data/catalog'
+import type { StoreCategory } from './types/store'
 
 export default function App() {
+  const [selectedCategory, setSelectedCategory] = useState<StoreCategory | null>(null)
+  const [search, setSearch] = useState('')
+
   useEffect(() => { initializeTelegram() }, [])
+
+  const visibleCategories = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    if (!query) return STORE_CATEGORIES
+    return STORE_CATEGORIES.filter(category =>
+      [category.name, category.description].some(value => value.toLocaleLowerCase().includes(query)),
+    )
+  }, [search])
+
+  const openCategory = (category: StoreCategory) => {
+    setSelectedCategory(category)
+    setSearch('')
+  }
 
   return (
     <main className="store-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="BLEFF STORE">
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSelectedCategory(null) }} aria-label="BLEFF STORE">
           <span className="brand-mark">B</span>
           <span>BLEFF<span className="brand-light"> STORE</span></span>
         </a>
-        <button className="icon-button" aria-label="Профиль"><span>•••</span></button>
+        <span className="secure-label"><ShieldCheck size={14} /> OFFICIAL STORE</span>
       </header>
 
-      <section className="hero">
-        <div className="hero-orb orb-one" />
-        <div className="hero-orb orb-two" />
-        <div className="hero-content">
-          <span className="eyebrow"><Sparkles size={13} /> DIGITAL GOODS MARKET</span>
-          <h1>Твой игровой мир.<br /><span>На полной мощности.</span></h1>
-          <p>Игровые пополнения и цифровые товары — в одном месте.</p>
-          <button className="primary-button" onClick={() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' })}>
-            Открыть каталог <ArrowUpRight size={17} />
-          </button>
-        </div>
-        <div className="hero-art"><div className="hero-ring" /><div className="hero-gem">◆</div><div className="hero-caption">LEVEL UP<br /><b>YOUR GAME</b></div></div>
-        <div className="hero-foot"><span><ShieldCheck size={14} /> Безопасное оформление</span><span><Gem size={14} /> Оплата Telegram Stars</span></div>
-      </section>
+      <AnimatePresence mode="wait">
+        {selectedCategory ? (
+          <motion.section key={selectedCategory.id} className="category-detail"
+            initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}>
+            <button className="back-button" onClick={() => setSelectedCategory(null)}><ArrowLeft size={16} /> Все категории</button>
+            <div className="detail-emblem">{selectedCategory.icon}</div>
+            <span className="eyebrow">BLEFF STORE / КАТЕГОРИЯ</span>
+            <h1>{selectedCategory.name}</h1>
+            <p className="detail-description">{selectedCategory.description}</p>
+            <div className="availability-panel">
+              <span className="availability-dot" />
+              <div><b>Подготовка каталога</b><small>Товары появятся после проверки поставки и условий региона.</small></div>
+            </div>
+            <p className="detail-footnote">Покупка пока недоступна. Мы не показываем неподтверждённые товары и цены.</p>
+          </motion.section>
+        ) : (
+          <motion.div key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
+            <section className="hero">
+              <div className="hero-orb orb-one" />
+              <div className="hero-orb orb-two" />
+              <div className="hero-content">
+                <span className="eyebrow"><Sparkles size={13} /> DIGITAL GOODS MARKET</span>
+                <h1>Твой игровой мир.<br /><span>На полной мощности.</span></h1>
+                <p>Игровые пополнения и цифровые товары — в одном месте.</p>
+                <button className="primary-button" onClick={() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' })}>
+                  Открыть каталог <ArrowUpRight size={17} />
+                </button>
+              </div>
+              <div className="hero-art"><div className="hero-ring" /><div className="hero-gem">◆</div><div className="hero-caption">LEVEL UP<br /><b>YOUR GAME</b></div></div>
+              <div className="hero-foot"><span><ShieldCheck size={14} /> Безопасное оформление</span><span><Gem size={14} /> Оплата Telegram Stars</span></div>
+            </section>
 
-      <section className="section-heading" id="catalog">
-        <div><span className="eyebrow">ВЫБИРАЙ СВОЁ</span><h2>Популярные категории</h2></div>
-        <span className="count-pill">09 категорий</span>
-      </section>
+            <section className="section-heading" id="catalog">
+              <div><span className="eyebrow">ВЫБИРАЙ СВОЁ</span><h2>Игровые категории</h2></div>
+              <span className="count-pill">09 категорий</span>
+            </section>
 
-      <section className="category-grid">
-        {categories.map((category, index) => (
-          <motion.button
-            className="category-card"
-            key={category.name}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.045, duration: 0.35 }}
-            whileTap={{ scale: 0.975 }}
-          >
-            <span className="category-icon">{category.icon}</span>
-            <span className="category-copy"><b>{category.name}</b><small>{category.detail}</small></span>
-            <ArrowUpRight className="category-arrow" size={16} />
-          </motion.button>
-        ))}
-      </section>
+            <label className="catalog-search">
+              <Search size={17} />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти игру или сервис..." />
+              {search && <button aria-label="Очистить поиск" onClick={() => setSearch('')}><X size={15} /></button>}
+            </label>
+
+            <section className="category-grid">
+              {visibleCategories.map((category, index) => (
+                <motion.button className="category-card" key={category.id}
+                  initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.035, duration: 0.3 }}
+                  whileTap={{ scale: 0.975 }} onClick={() => openCategory(category)}>
+                  <span className="category-icon">{category.icon}</span>
+                  <span className="category-copy"><b>{category.name}</b><small>{category.description}</small></span>
+                  <ArrowUpRight className="category-arrow" size={16} />
+                </motion.button>
+              ))}
+            </section>
+            {visibleCategories.length === 0 && <div className="empty-search">Ничего не найдено. Попробуй другое название.</div>}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <footer className="bottom-note"><Gamepad2 size={16} /> BLEFF STORE <span>•</span> Больше игры. Меньше ожидания.</footer>
     </main>
