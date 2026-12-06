@@ -31,4 +31,4 @@ Do not set ADMIN_BOOTSTRAP_SECRET again after enrollment. Remove it after succes
 - Failed TOTP attempts use the enrollment lockout table/RPCs.
 - Every mutation is validated on the server and written to the audit log.
 - Product activation is blocked unless supplier_verified=true.
-- Order status changes use an explicit allowed-transition list.
+- Order status changes use an explicit allowed-transition list. Paid orders can move to processing/completed; pending orders can be cancelled. Refund actions remain disabled until a server-side Telegram Stars refund workflow is implemented.
