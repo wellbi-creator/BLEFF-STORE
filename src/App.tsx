@@ -2,14 +2,30 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Gamepad2, Gem, Search, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { initializeTelegram } from './lib/telegram'
+import { authenticateTelegram } from './lib/auth'
 import { STORE_CATEGORIES } from './data/catalog'
 import type { StoreCategory } from './types/store'
 
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<StoreCategory | null>(null)
   const [search, setSearch] = useState('')
+  const [telegramUser, setTelegramUser] = useState<string | null>(null)
+  const [authState, setAuthState] = useState<'checking' | 'verified' | 'preview' | 'error'>('checking')
 
-  useEffect(() => { initializeTelegram() }, [])
+  useEffect(() => {
+    initializeTelegram()
+    let cancelled = false
+    authenticateTelegram()
+      .then(result => {
+        if (cancelled) return
+        setTelegramUser(result?.user.firstName ?? result?.user.username ?? null)
+        setAuthState(result ? 'verified' : 'preview')
+      })
+      .catch(() => {
+        if (!cancelled) setAuthState('error')
+      })
+    return () => { cancelled = true }
+  }, [])
 
   const visibleCategories = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -31,7 +47,7 @@ export default function App() {
           <span className="brand-mark">B</span>
           <span>BLEFF<span className="brand-light"> STORE</span></span>
         </a>
-        <span className="secure-label"><ShieldCheck size={14} /> OFFICIAL STORE</span>
+        <span className="secure-label"><ShieldCheck size={14} /> {authState === 'verified' ? (telegramUser ? `HI, ${telegramUser.toUpperCase()}` : 'TELEGRAM VERIFIED') : authState === 'error' ? 'AUTH RETRY REQUIRED' : authState === 'preview' ? 'PREVIEW MODE' : 'CONNECTING...'}</span>
       </header>
 
       <AnimatePresence mode="wait">
