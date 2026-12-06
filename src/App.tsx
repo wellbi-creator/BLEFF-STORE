@@ -4,13 +4,26 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { initializeTelegram } from './lib/telegram'
 import { authenticateTelegram } from './lib/auth'
 import { STORE_CATEGORIES } from './data/catalog'
+import { supabase } from './lib/supabase'
 import type { StoreCategory } from './types/store'
+
+interface DemoProduct {
+  id: string
+  name: string
+  description: string
+  image_url: string | null
+  price_stars: number
+  product_category_name: string | null
+}
 
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<StoreCategory | null>(null)
   const [search, setSearch] = useState('')
   const [telegramUser, setTelegramUser] = useState<string | null>(null)
   const [authState, setAuthState] = useState<'checking' | 'verified' | 'preview' | 'error'>('checking')
+  const [demoProducts, setDemoProducts] = useState<DemoProduct[]>([])
+  const [demoLoading, setDemoLoading] = useState(false)
+  const [demoError, setDemoError] = useState<string | null>(null)
 
   useEffect(() => {
     initializeTelegram()
@@ -26,6 +39,35 @@ export default function App() {
       })
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    if (!selectedCategory) {
+      setDemoProducts([])
+      setDemoError(null)
+      return
+    }
+    if (!supabase) {
+      setDemoProducts([])
+      setDemoError('Каталог пока недоступен.')
+      return
+    }
+    setDemoLoading(true)
+    setDemoError(null)
+    supabase.rpc('get_demo_catalog_products', { p_game_name: selectedCategory.name })
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) throw error
+        setDemoProducts((data ?? []) as DemoProduct[])
+      })
+      .catch(() => {
+        if (!cancelled) setDemoError('Не удалось загрузить демонстрационные товары. Попробуй обновить страницу.')
+      })
+      .finally(() => {
+        if (!cancelled) setDemoLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [selectedCategory])
 
   const visibleCategories = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -61,9 +103,28 @@ export default function App() {
             <p className="detail-description">{selectedCategory.description}</p>
             <div className="availability-panel">
               <span className="availability-dot" />
-              <div><b>Подготовка каталога</b><small>Товары появятся после проверки поставки и условий региона.</small></div>
+              <div><b>Демонстрационный каталог</b><small>Карточки нужны для настройки внешнего вида. Это не реальные предложения магазина.</small></div>
             </div>
-            <p className="detail-footnote">Покупка пока недоступна. Мы не показываем неподтверждённые товары и цены.</p>
+            {demoLoading ? <div className="empty-search">Загружаем товары…</div> : demoError ? <div className="empty-search">{demoError}</div> : (
+              <section className="product-grid" aria-label="Демонстрационные товары">
+                {demoProducts.map(product => (
+                  <article className="product-card" key={product.id}>
+                    <div className="product-image">
+                      {product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" /> : <span>🎮</span>}
+                      <span className="demo-ribbon">ТЕСТ</span>
+                    </div>
+                    <div className="product-copy">
+                      <small>{product.product_category_name ?? 'Демонстрационный товар'}</small>
+                      <b>{product.name}</b>
+                      <p>{product.description}</p>
+                      <div className="product-price"><span>1 ⭐</span><em>НЕ ПРОДАЁТСЯ</em></div>
+                    </div>
+                  </article>
+                ))}
+              </section>
+            )}
+            {!demoLoading && !demoError && demoProducts.length === 0 && <div className="empty-search">В этой категории пока нет тестовых карточек.</div>}
+            <p className="detail-footnote">Все позиции находятся в статусе «Черновик», не подтверждены поставщиком и не могут быть заказаны. Изменяй их через Scriptable → Товары.</p>
           </motion.section>
         ) : (
           <motion.div key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
