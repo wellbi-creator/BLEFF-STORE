@@ -318,3 +318,24 @@ button { color: inherit; }
 .checkout-pay { width:100%;justify-content:center;margin-top:12px; }
 .checkout-pay:disabled { opacity:.55;cursor:not-allowed; }
 .checkout-legal { margin:12px 8px 0;text-align:center;color:#7187a4;font-size:9px;line-height:1.5; }
+
+
+/* Telegram Premium username autofill */
+.username-autofill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  margin-top: 2px;
+  padding: 0 13px;
+  border: 1px solid #398dfb55;
+  border-radius: 11px;
+  color: #a9d4ff;
+  background: #1b4a7b45;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.username-autofill:active { transform: translateY(1px); background: #2464a044; }
