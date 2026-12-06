@@ -82,3 +82,5 @@ begin
     execute v_def;
   end if;
 end $$;
+
+revoke all on function public.products_calculate_price_from_cost() from public, anon, authenticated;
