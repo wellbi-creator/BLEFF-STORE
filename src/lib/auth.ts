@@ -15,14 +15,15 @@ interface TelegramAuthResponse {
 }
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 
 export async function authenticateTelegram(): Promise<TelegramAuthResponse | null> {
   const webApp = getTelegramWebApp()
-  if (!webApp?.initData || !supabaseUrl) return null
+  if (!webApp?.initData || !supabaseUrl || !supabaseKey) return null
 
   const response = await fetch(`${supabaseUrl}/functions/v1/telegram-auth`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', apikey: supabaseKey },
     body: JSON.stringify({ initData: webApp.initData }),
   })
 
