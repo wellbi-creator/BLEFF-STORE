@@ -140,8 +140,9 @@ async function rpc<T>(
     },
     body: JSON.stringify(payload),
   });
-  if (!result.ok) throw new Error(`rpc_${name}_failed`);
-  return await result.json() as T;
+  if (!result.ok) throw new Error(`rpc_${name}_failed_${result.status}`);
+  const responseText = await result.text();
+  return (responseText.length ? JSON.parse(responseText) : null) as T;
 }
 
 Deno.serve(async (req: Request) => {
@@ -171,15 +172,18 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "invalid_request" });
   }
 
+  let stage = "lockout_check";
   try {
     const locked = await rpc<boolean>(supabaseUrl, serviceKey, "admin_enrollment_is_locked", {
       p_telegram_user_id: Number(adminTelegramId),
     });
     if (locked) return reply(429, { error: "enrollment_temporarily_locked" });
 
+    stage = "encryption_key_validation";
     const key = await encryptionKey();
 
     if (body.action === "begin") {
+      stage = "bootstrap_validation";
       if (typeof body.bootstrapSecret !== "string" ||
           body.bootstrapSecret.length < 40 || body.bootstrapSecret.length > 256) {
         return reply(400, { error: "bootstrap_required" });
@@ -191,14 +195,17 @@ Deno.serve(async (req: Request) => {
         return reply(401, { error: "bootstrap_invalid" });
       }
 
+      stage = "seed_encryption";
       const generatedSeed = base32Encode(crypto.getRandomValues(new Uint8Array(20)));
       const encryptedSeed = await encryptSeed(generatedSeed, key);
+      stage = "claim_bootstrap_and_create_owner";
       const started = await rpc<boolean>(supabaseUrl, serviceKey, "admin_start_enrollment", {
         p_telegram_user_id: Number(adminTelegramId),
         p_totp_secret_encrypted: encryptedSeed,
       });
       if (started !== true) return reply(409, { error: "bootstrap_already_used_or_admin_exists" });
 
+      stage = "clear_failed_attempts";
       await rpc(supabaseUrl, serviceKey, "admin_enrollment_clear_failures", {
         p_telegram_user_id: Number(adminTelegramId),
       });
@@ -212,6 +219,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    stage = "totp_confirmation";
     if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code)) {
       return reply(400, { error: "totp_code_required" });
     }
@@ -241,7 +249,8 @@ Deno.serve(async (req: Request) => {
       p_telegram_user_id: Number(adminTelegramId),
     });
     return reply(200, { enrolled: true, message: "Owner TOTP enrollment completed." });
-  } catch {
-    return reply(503, { error: "admin_enrollment_service_unavailable" });
+  } catch (error) {
+    console.error("admin-enroll failure stage:", stage, "error:", error instanceof Error ? error.message : "unknown");
+    return reply(503, { error: "admin_enrollment_service_unavailable", stage });
   }
 });
