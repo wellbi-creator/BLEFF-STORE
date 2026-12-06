@@ -34,3 +34,16 @@ Do not set ADMIN_BOOTSTRAP_SECRET again after enrollment. Remove it after succes
 - Products are assigned to a game and a game-specific product category (e.g. Brawl Stars → Gems / Brawl Pass); the database rejects mismatched game/category pairs.\n- Checkout fields are managed per product (text, number, email, select).
 - Store banners are public-read only when active; all writes require the authenticated admin API.
 - Order status changes use an explicit allowed-transition list. Paid orders can move to processing/completed; pending orders can be cancelled. Refund actions remain disabled until a server-side Telegram Stars refund workflow is implemented.
+
+
+## Supplier-cost pricing (Scriptable)
+
+Product records support `supplier_cost_rub` (numeric, RUB). When this value is provided, the database calculates `price_stars` on insert/update using:
+
+`ceil(supplier_cost_rub * (1 + game_markup_percent / 100) / star_value_rub)`
+
+- `game_markup_percent` is a JSON object in private `store_settings`, keyed by game UUID. Missing game entries default to 20%.
+- `star_value_rub` is the configured RUB equivalent for one Telegram Star. The initial value is 1.0839 RUB and must be updated manually to reflect actual net proceeds/cost assumptions.
+- If `supplier_cost_rub` is empty, the product keeps the manually supplied `price_stars` value.
+- Existing products are not bulk-repriced when a markup or conversion rate changes. Re-save a product or update its supplier cost to recalculate it.
+- Supplier cost is internal admin data; do not expose it in the public catalog or customer-facing product responses.
