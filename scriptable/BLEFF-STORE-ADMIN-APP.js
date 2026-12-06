@@ -89,7 +89,7 @@ async function logout(){try{await bridge('logout');}catch(e){}loginView();toast(
 async function loadDashboard(){try{data.dashboard=await bridge('api',{action:'dashboard.summary'});homeView();}catch(e){loginView();toast(e.message);}}
 window.openPage=openPage;window.homeView=homeView;window.editItem=editItem;window.selectItem=selectItem;window.closeModal=closeModal;window.showFields=showFields;window.editField=editField;window.changeOrder=changeOrder;window.supportStatus=supportStatus;window.logout=logout;
 loginView();bridge('boot').then(r=>{if(r&&r.authenticated)loadDashboard();}).catch(e=>toast(e.message));
-</script></body></html>;
+</script></body></html>`;
 
 const web = new WebView();
 web.shouldAllowRequest = async request => {
