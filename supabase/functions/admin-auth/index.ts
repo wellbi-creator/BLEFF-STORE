@@ -63,8 +63,13 @@ async function rpc<T>(url:string,key:string,name:string,payload:Record<string,un
   const r=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{
     "Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key
   },body:JSON.stringify(payload)});
-  if(!r.ok) throw new Error("rpc_"+name+"_failed");
-  return await r.json() as T;
+  if(!r.ok) {
+    const detail = await r.text().catch(() => "");
+    throw new Error("rpc_"+name+"_failed_"+r.status+(detail ? "_"+detail.slice(0,240) : ""));
+  }
+  const raw = await r.text();
+  if(!raw.trim()) return undefined as T;
+  return JSON.parse(raw) as T;
 }
 async function sha256(value:string):Promise<string>{
   return b64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))));
