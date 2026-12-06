@@ -212,7 +212,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (typeof body.code !== "string" || !/^\\d{6}$/.test(body.code)) {
+    if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code)) {
       return reply(400, { error: "totp_code_required" });
     }
 
