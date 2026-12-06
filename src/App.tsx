@@ -55,7 +55,7 @@ export default function App() {
           <motion.section key={selectedCategory.id} className="category-detail"
             initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}>
             <button className="back-button" onClick={() => setSelectedCategory(null)}><ArrowLeft size={16} /> Все категории</button>
-            <div className="detail-emblem">{selectedCategory.icon}</div>
+            <div className="detail-emblem">{selectedCategory.imageUrl ? <img src={selectedCategory.imageUrl} alt={`${selectedCategory.name} icon`} /> : selectedCategory.icon}</div>
             <span className="eyebrow">BLEFF STORE / КАТЕГОРИЯ</span>
             <h1>{selectedCategory.name}</h1>
             <p className="detail-description">{selectedCategory.description}</p>
@@ -99,7 +99,7 @@ export default function App() {
                   initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.035, duration: 0.3 }}
                   whileTap={{ scale: 0.975 }} onClick={() => openCategory(category)}>
-                  <span className="category-icon">{category.icon}</span>
+                  <span className="category-icon">{category.imageUrl ? <img src={category.imageUrl} alt="" loading="lazy" /> : category.icon}</span>
                   <span className="category-copy"><b>{category.name}</b><small>{category.description}</small></span>
                   <ArrowUpRight className="category-arrow" size={16} />
                 </motion.button>
