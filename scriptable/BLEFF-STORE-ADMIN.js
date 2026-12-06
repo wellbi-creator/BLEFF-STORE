@@ -82,9 +82,9 @@ async function ordersMenu(){
  const i=await choose("Последние заказы",list.map(o=>"#"+o.order_number+" · "+stars(o.total_stars)+" · "+statusName(o.status)));if(i<0)return;
  const o=list[i],items=(o.items||[]).map(x=>x.product_name_snapshot+" × "+x.quantity).join("\n");
  const details="Заказ #"+o.order_number+"\nСумма: "+stars(o.total_stars)+"\nСтатус: "+statusName(o.status)+"\nСоздан: "+new Date(o.created_at).toLocaleString("ru-RU")+"\n\nТовары:\n"+items+"\n\nПлатёж: "+(o.payment?statusName(o.payment.status):"не найден")+"\nID: "+o.id;
- let opts=[];if(o.status==="awaiting_payment")opts=["Отменить заказ","Отметить как ошибочный"];if(o.status==="paid")opts=["В обработку","Выполнен","Отменить","Возврат"];if(o.status==="processing")opts=["Выполнен","Отменить","Возврат"];
+ let opts=[];if(o.status==="awaiting_payment")opts=["Отменить заказ","Отметить как ошибочный"];if(o.status==="paid")opts=["В обработку","Выполнен"];if(o.status==="processing")opts=["Выполнен"];
  const i2=await choose(details,opts.length?opts:["Закрыть"]);if(i2<0||!opts.length)return;
- const map={"Отменить заказ":"cancelled","Отметить как ошибочный":"failed","В обработку":"processing","Выполнен":"completed","Отменить":"cancelled","Возврат":"refunded"};
+ const map={"Отменить заказ":"cancelled","Отметить как ошибочный":"failed","В обработку":"processing","Выполнен":"completed"};
  const status=map[opts[i2]];if(!(await yesNo("Подтверди действие","Изменить статус на «"+statusName(status)+"»?")))return;
  await api("orders.status",{id:o.id,status});await message("Заказ обновлён","Новый статус: "+statusName(status));
 }
