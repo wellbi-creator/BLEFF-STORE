@@ -4,6 +4,7 @@ export type TelegramWebApp = {
   expand: () => void
   close: () => void
   openInvoice?: (url: string, callback?: (status: 'paid' | 'cancelled' | 'failed' | 'pending') => void) => void
+  openLink?: (url: string, options?: { try_instant_view?: boolean }) => void
   colorScheme?: 'light' | 'dark'
   themeParams?: Record<string, string>
   initDataUnsafe?: {
