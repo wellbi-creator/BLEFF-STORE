@@ -306,9 +306,10 @@ button { color: inherit; }
 .sheet-price { margin:18px 0;padding:13px 15px;border:1px solid #398dfb35;border-radius:14px;background:#1a3b612e;color:#b9dcff;font-size:21px;font-weight:900; }
 .checkout-field { display:flex;flex-direction:column;gap:8px;margin:17px 0; }
 .checkout-field span { color:#e4f0ff;font-size:12px;font-weight:800; }
-.checkout-field input { width:100%;height:48px;padding:0 14px;border:1px solid #ffffff20;border-radius:13px;outline:none;background:#091425;color:#fff;font:inherit;font-size:13px; }
-.checkout-field input:focus { border-color:#4c9fff;box-shadow:0 0 0 3px #268cff20; }
-.checkout-field input::placeholder { color:#657d9c; }
+.checkout-field input, .checkout-field select { width:100%;height:48px;padding:0 14px;border:1px solid #ffffff20;border-radius:13px;outline:none;background:#091425;color:#fff;font:inherit;font-size:13px; }
+.checkout-field input:focus, .checkout-field select:focus { border-color:#4c9fff;box-shadow:0 0 0 3px #268cff20; }
+.checkout-field input::placeholder, .checkout-field select:invalid { color:#657d9c; }
+.checkout-field select { appearance:auto; }
 .checkout-field small { color:#849bb8;font-size:10px;line-height:1.5; }
 .checkout-info { margin:18px 0;padding:14px;border:1px solid #ffffff15;border-radius:13px;background:#ffffff07;color:#a8bdd7;font-size:11px;line-height:1.5; }
 .checkout-error,.checkout-message { margin:12px 0;padding:12px 13px;border-radius:12px;font-size:11px;line-height:1.5; }
