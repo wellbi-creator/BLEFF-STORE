@@ -121,7 +121,9 @@ Deno.serve(async(req:Request)=>{
       const owners=await rpc<Array<{admin_id:string;is_active:boolean;totp_secret_encrypted:string}>>(url,service,"admin_auth_get_owner",{p_telegram_user_id:Number(ownerId)});
       const owner=owners?.[0];
       if(!owner||!owner.is_active||!owner.totp_secret_encrypted) return reply(403,{error:"admin_not_enrolled"});
-      const enc=fromBase64(Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY")??"");
+      const encryptionSecret=Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY")??"";
+      if(!/^[A-Za-z0-9]{32}$/.test(encryptionSecret)) return reply(503,{error:"totp_encryption_not_configured"});
+      const enc=new TextEncoder().encode(encryptionSecret);
       if(enc.length!==32) return reply(503,{error:"totp_encryption_not_configured"});
       const aes=await crypto.subtle.importKey("raw",enc,{name:"AES-GCM"},false,["decrypt"]);
       const seed=await decryptSeed(owner.totp_secret_encrypted,aes);
