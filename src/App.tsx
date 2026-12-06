@@ -22,6 +22,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<StoreCategory | null>(null)
   const [search, setSearch] = useState('')
   const [telegramUser, setTelegramUser] = useState<string | null>(null)
+  const [telegramUsername, setTelegramUsername] = useState<string | null>(null)
   const [authState, setAuthState] = useState<'checking' | 'verified' | 'preview' | 'error'>('checking')
   const [demoProducts, setDemoProducts] = useState<DemoProduct[]>([])
   const [demoLoading, setDemoLoading] = useState(false)
@@ -39,6 +40,7 @@ export default function App() {
       .then(result => {
         if (cancelled) return
         setTelegramUser(result?.user.firstName ?? result?.user.username ?? null)
+        setTelegramUsername(result?.user.username ?? null)
         setAuthState(result ? 'verified' : 'preview')
       })
       .catch(() => {
@@ -94,6 +96,7 @@ export default function App() {
       { key: 'player_uid', label: 'Игровой ID (UID)', placeholder: 'Например, 800123456', hint: 'Введи UID своего аккаунта Genshin Impact.' },
       { key: 'server', label: 'Сервер', placeholder: 'Выбери сервер', hint: 'Сервер обычно указан рядом с игровым UID.', options: ['TW, HK, MO', 'America', 'Asia', 'Europe'] },
     ]
+    if (name === 'telegram premium') return [{ key: 'telegram_username', label: 'Telegram username', placeholder: '@username', hint: 'Укажи username аккаунта, на который нужно оформить Premium. Можно вставить свой автоматически.' }]
     if (name === 'mobile legends') return [
       { key: 'user_id', label: 'User ID игрока', placeholder: 'Например, 123456789', hint: 'Найди User ID в игровом профиле.' },
       { key: 'zone_id', label: 'Zone ID (Server ID)', placeholder: 'Например, 1234', hint: 'Укажи Zone ID рядом с User ID.' },
@@ -116,6 +119,11 @@ export default function App() {
     const onlyDigits = (value: string, min: number, max: number) => new RegExp('^\\d{' + min + ',' + max + '}$').test(value)
     if ((game.toLowerCase() === 'pubg mobile' || game.toLowerCase() === 'free fire') && !onlyDigits(Object.values(submittedFields)[0] ?? '', 5, 20)) {
       setCheckoutError('ID должен содержать от 5 до 20 цифр.'); return
+    }
+    if (game.toLowerCase() === 'telegram premium') {
+      const username = (submittedFields.telegram_username ?? '').replace(/^@/, '')
+      if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(username)) { setCheckoutError('Проверь Telegram username: от 5 до 32 символов, латинские буквы, цифры и _.'); return }
+      submittedFields.telegram_username = username
     }
     if (game.toLowerCase() === 'genshin impact' && !onlyDigits(submittedFields.player_uid ?? '', 9, 9)) {
       setCheckoutError('UID Genshin Impact должен содержать 9 цифр.'); return
@@ -143,6 +151,7 @@ export default function App() {
           customer_field_required: 'Заполни данные игрового аккаунта.',
           customer_id_invalid: 'Проверь игровой ID.',
           supercell_id_invalid: 'Проверь email Supercell ID.',
+          telegram_username_invalid: 'Проверь Telegram username.',
           telegram_auth_invalid_or_expired: 'Сессия Telegram устарела. Закрой и снова открой магазин.',
         }
         throw new Error(messages[result.error] ?? 'Не удалось создать счёт. Попробуй ещё раз.')
@@ -284,6 +293,16 @@ export default function App() {
                         </select>
                       ) : (
                         <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode={field.key === 'supercell_id_email' ? 'email' : 'numeric'} type={field.key === 'supercell_id_email' ? 'email' : 'text'} />
+                      )}
+                      {field.key === 'telegram_username' && (
+                        <button type="button" className="username-autofill" onClick={() => {
+                          if (telegramUsername) {
+                            setCustomerFields(current => ({ ...current, telegram_username: telegramUsername }))
+                            setCheckoutError(null)
+                          } else {
+                            setCheckoutError('У твоего Telegram-аккаунта не указан username. Введи его вручную в поле выше.')
+                          }
+                        }}>Использовать мой username</button>
                       )}
                       <small>{field.hint}</small>
                     </label>
