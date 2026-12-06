@@ -90,3 +90,29 @@ button { color: inherit; }
 .availability-panel small { margin-top: 5px; color: #91a6c1; font-size: 10px; line-height: 1.55; }
 .detail-footnote { max-width: 340px; margin-top: 14px; color: #7186a3; font-size: 10px; line-height: 1.6; }
 .empty-search { padding: 28px 12px; color: #8da0ba; text-align: center; font-size: 11px; }
+
+
+/* Real game artwork */
+.category-icon {
+  overflow: hidden;
+  padding: 0;
+  background: #101a2b;
+}
+.category-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.detail-emblem {
+  overflow: hidden;
+  padding: 0;
+}
+.detail-emblem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
