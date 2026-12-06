@@ -106,11 +106,16 @@ export default function App() {
             </div>
             {demoLoading ? <div className="empty-search">Загружаем товары…</div> : demoError ? <div className="empty-search">{demoError}</div> : (
               <section className="product-grid" aria-label="Демонстрационные товары">
-                {demoProducts.map(product => (
+                {demoProducts.map((product, index) => (
                   <article className="product-card" key={product.id}>
-                    <div className="product-image">
-                      {product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" /> : <span>🎮</span>}
+                    <div className={`product-cover cover-${index % 8}`}>
+                      <div className="cover-topline"><span>BLEFF STORE</span><span className="cover-spark">✦</span></div>
+                      <div className="cover-content">
+                        <small>{selectedCategory.name}</small>
+                        <strong>{product.name.replace(/\s*[·—-]\s*DEMO.*$/i, '').replace(/\s*[·—-]\s*тест.*$/i, '')}</strong>
+                      </div>
                       <span className="demo-ribbon">ТЕСТ</span>
+                      <div className="cover-orbit" />
                     </div>
                     <div className="product-copy">
                       <small>{product.product_category_name ?? 'Демонстрационный товар'}</small>
