@@ -1,0 +1,256 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const headers = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json; charset=utf-8",
+};
+
+function reply(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const aa = enc.encode(a);
+  const bb = enc.encode(b);
+  let diff = aa.length ^ bb.length;
+  const max = Math.max(aa.length, bb.length);
+  for (let i = 0; i < max; i++) diff |= (aa[i] ?? 0) ^ (bb[i] ?? 0);
+  return diff === 0;
+}
+
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function fromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function base32Encode(bytes: Uint8Array): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  let output = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) output += alphabet[(value << (5 - bits)) & 31];
+  return output;
+}
+
+function base32Decode(input: string): Uint8Array {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const output: number[] = [];
+  for (const char of input.replace(/=+$/g, "").toUpperCase()) {
+    const index = alphabet.indexOf(char);
+    if (index < 0) throw new Error("invalid_totp_secret");
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) {
+      output.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(output);
+}
+
+async function encryptionKey(): Promise<CryptoKey> {
+  // Bitwarden-generated 32-character alphanumeric secret, used as 32 UTF-8 bytes.
+  // Do not Base64-decode: doing so would reduce the key length and entropy.
+  const rawSecret = Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY") ?? "";
+  if (!/^[A-Za-z0-9]{32}$/.test(rawSecret)) {
+    throw new Error("invalid_encryption_key");
+  }
+  const raw = new TextEncoder().encode(rawSecret);
+  if (raw.length !== 32) throw new Error("invalid_encryption_key");
+  return await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptSeed(seed: string, key: CryptoKey): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, key, new TextEncoder().encode(seed),
+  );
+  return `v1:${toBase64(iv)}:${toBase64(new Uint8Array(encrypted))}`;
+}
+
+async function decryptSeed(value: string, key: CryptoKey): Promise<string> {
+  const parts = value.split(":");
+  if (parts.length !== 3 || parts[0] !== "v1") throw new Error("invalid_encrypted_totp_secret");
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: fromBase64(parts[1]) }, key, fromBase64(parts[2]),
+  );
+  return new TextDecoder().decode(plain);
+}
+
+async function totpCode(secret: string, counter: bigint): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw", base32Decode(secret), { name: "HMAC", hash: "SHA-1" }, false, ["sign"],
+  );
+  const message = new Uint8Array(8);
+  let value = counter;
+  for (let i = 7; i >= 0; i--) {
+    message[i] = Number(value & 255n);
+    value >>= 8n;
+  }
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
+  const offset = mac[mac.length - 1] & 15;
+  const binary = ((mac[offset] & 127) << 24) |
+    ((mac[offset + 1] & 255) << 16) |
+    ((mac[offset + 2] & 255) << 8) |
+    (mac[offset + 3] & 255);
+  return String(binary % 1_000_000).padStart(6, "0");
+}
+
+async function verifyTotp(secret: string, candidate: string): Promise<boolean> {
+  if (!/^\d{6}$/.test(candidate)) return false;
+  const counter = BigInt(Math.floor(Date.now() / 30_000));
+  for (const drift of [-1n, 0n, 1n]) {
+    if (constantTimeEqual(await totpCode(secret, counter + drift), candidate)) return true;
+  }
+  return false;
+}
+
+async function rpc<T>(
+  url: string, serviceKey: string, name: string, payload: Record<string, unknown>,
+): Promise<T> {
+  const result = await fetch(`${url}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!result.ok) throw new Error(`rpc_${name}_failed_${result.status}`);
+  const responseText = await result.text();
+  return (responseText.length ? JSON.parse(responseText) : null) as T;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
+
+  const adminTelegramId = Deno.env.get("ADMIN_TELEGRAM_ID") ?? "";
+  const bootstrapSecret = Deno.env.get("ADMIN_BOOTSTRAP_SECRET") ?? "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+  if (!/^\d{1,20}$/.test(adminTelegramId) || !Number.isSafeInteger(Number(adminTelegramId)) || !bootstrapSecret ||
+      !supabaseUrl || !serviceKey) {
+    return reply(503, { error: "admin_enrollment_not_configured" });
+  }
+
+  let body: { action?: unknown; bootstrapSecret?: unknown; code?: unknown };
+  try {
+    const raw = await req.text();
+    if (raw.length > 16_384) return reply(413, { error: "payload_too_large" });
+    body = JSON.parse(raw);
+  } catch {
+    return reply(400, { error: "invalid_json" });
+  }
+
+  if (typeof body.action !== "string" || !["begin", "confirm"].includes(body.action)) {
+    return reply(400, { error: "invalid_request" });
+  }
+
+  let stage = "lockout_check";
+  try {
+    const locked = await rpc<boolean>(supabaseUrl, serviceKey, "admin_enrollment_is_locked", {
+      p_telegram_user_id: Number(adminTelegramId),
+    });
+    if (locked) return reply(429, { error: "enrollment_temporarily_locked" });
+
+    stage = "encryption_key_validation";
+    const key = await encryptionKey();
+
+    if (body.action === "begin") {
+      stage = "bootstrap_validation";
+      if (typeof body.bootstrapSecret !== "string" ||
+          body.bootstrapSecret.length < 40 || body.bootstrapSecret.length > 256) {
+        return reply(400, { error: "bootstrap_required" });
+      }
+      if (!constantTimeEqual(body.bootstrapSecret, bootstrapSecret)) {
+        await rpc(supabaseUrl, serviceKey, "admin_enrollment_record_failure", {
+          p_telegram_user_id: Number(adminTelegramId),
+        });
+        return reply(401, { error: "bootstrap_invalid" });
+      }
+
+      stage = "seed_encryption";
+      const generatedSeed = base32Encode(crypto.getRandomValues(new Uint8Array(20)));
+      const encryptedSeed = await encryptSeed(generatedSeed, key);
+      stage = "claim_bootstrap_and_create_owner";
+      const started = await rpc<boolean>(supabaseUrl, serviceKey, "admin_start_enrollment", {
+        p_telegram_user_id: Number(adminTelegramId),
+        p_totp_secret_encrypted: encryptedSeed,
+      });
+      if (started !== true) return reply(409, { error: "bootstrap_already_used_or_admin_exists" });
+
+      stage = "clear_failed_attempts";
+      await rpc(supabaseUrl, serviceKey, "admin_enrollment_clear_failures", {
+        p_telegram_user_id: Number(adminTelegramId),
+      });
+      const uri = `otpauth://totp/BLEFF%20STORE:owner?secret=${generatedSeed}&issuer=BLEFF%20STORE&algorithm=SHA1&digits=6&period=30`;
+      return reply(200, {
+        status: "totp_setup_required",
+        secret: generatedSeed,
+        otpauthUri: uri,
+        expiresInSeconds: 1200,
+        instructions: "Save this key in an authenticator app now. It is shown only once. Then confirm with the current 6-digit code.",
+      });
+    }
+
+    stage = "totp_confirmation";
+    if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code)) {
+      return reply(400, { error: "totp_code_required" });
+    }
+
+    const rows = await rpc<Array<{ is_active: boolean; totp_secret_encrypted: string }>>(
+      supabaseUrl, serviceKey, "admin_begin_enrollment", {
+        p_telegram_user_id: Number(adminTelegramId),
+        p_totp_secret_encrypted: "",
+      },
+    );
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return reply(409, { error: "enrollment_not_started_or_already_completed" });
+    }
+    const seed = await decryptSeed(rows[0].totp_secret_encrypted, key);
+    if (!await verifyTotp(seed, body.code)) {
+      await rpc(supabaseUrl, serviceKey, "admin_enrollment_record_failure", {
+        p_telegram_user_id: Number(adminTelegramId),
+      });
+      return reply(401, { error: "totp_invalid" });
+    }
+
+    const activated = await rpc<boolean>(supabaseUrl, serviceKey, "admin_complete_enrollment", {
+      p_telegram_user_id: Number(adminTelegramId),
+    });
+    if (activated !== true) return reply(409, { error: "enrollment_could_not_be_completed" });
+    await rpc(supabaseUrl, serviceKey, "admin_enrollment_clear_failures", {
+      p_telegram_user_id: Number(adminTelegramId),
+    });
+    return reply(200, { enrolled: true, message: "Owner TOTP enrollment completed." });
+  } catch (error) {
+    console.error("admin-enroll failure stage:", stage, "error:", error instanceof Error ? error.message : "unknown");
+    return reply(503, { error: "admin_enrollment_service_unavailable", stage });
+  }
+});

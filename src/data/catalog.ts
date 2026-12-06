@@ -1,0 +1,77 @@
+import type { StoreCategory } from '../types/store'
+
+/** Official app artwork from each game's Google Play listing. */
+export const STORE_CATEGORIES: StoreCategory[] = [
+  {
+    id: 'brawl-stars',
+    name: 'Brawl Stars',
+    description: 'Gems и предложения',
+    icon: '💎',
+    imageUrl: 'https://play-lh.googleusercontent.com/QNLPDSxg6A4xz5pRQW30Fec-Q9JtyBe_oNIZ84ssgmaX-06nKgoKu9qbwq1ug1jwdqSD17eZ8P_Oz_IshakH5g=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'pubg-mobile',
+    name: 'PUBG Mobile',
+    description: 'UC и наборы',
+    icon: '🎯',
+    imageUrl: 'https://play-lh.googleusercontent.com/Se7jR6A5R0Mk9ClaIguf46yi2K3k32JsqKb3gAtrktIh3JwnFfxrQRmG9GLvdMpbxbMrReUOxzDkStxGxNo-5Q=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'free-fire',
+    name: 'Free Fire',
+    description: 'Diamonds и membership',
+    icon: '🔥',
+    imageUrl: 'https://play-lh.googleusercontent.com/hnnIRd5AAf7T2gWzwki00aA9aWMX9JUbr8N42WjGqSVEq36Ey5_T0GCvyekeBkn_rSknR3vXvF4zTkZh4j-KRw=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'roblox',
+    name: 'Roblox',
+    description: 'Robux и подарочные продукты',
+    icon: '🧊',
+    imageUrl: 'https://play-lh.googleusercontent.com/QqZj22aXblAyYDxLQw-Gg0ycW0QkKhrDnwqgERZU9BMRXZnMlgXfq-94sikG5mEpt_I0lzZxcUzfLblmQgwYzUE=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'standoff-2',
+    name: 'Standoff 2',
+    description: 'Gold',
+    icon: '⚡',
+    imageUrl: 'https://play-lh.googleusercontent.com/ZkqAnO0IfcLGSln-tZfFXSrnUPs9aOrjBokhHB6BIEv6_UCfdQISbGnQztK80ceCZ915U3Pkj-ZeLH9xTVUzFw=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'mobile-legends',
+    name: 'Mobile Legends',
+    description: 'Diamonds и пропуски',
+    icon: '🛡️',
+    imageUrl: 'https://play-lh.googleusercontent.com/r3VU-78TGaJWewvEll8oNl0SF-ESsOiS--jQkdcSOSblzu9fY0j3xWA49pIjsGXOfheldafcPQHV_eegp_Z-MQ=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'clash-of-clans',
+    name: 'Clash of Clans',
+    description: 'Gems и Gold Pass',
+    icon: '🏰',
+    imageUrl: 'https://play-lh.googleusercontent.com/gX_sXesdzLc9C4tancLSiJKZom_gLi7Uc5cMfaC-zaY0gvFbXV_DTRZFNqlVx6USMWkqglYgr-k0NeaUq5zE=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'genshin-impact',
+    name: 'Genshin Impact',
+    description: 'Genesis Crystals',
+    icon: '✨',
+    imageUrl: 'https://play-lh.googleusercontent.com/YQqyKaXX-63krqsfIzUEJWUWLINxcb5tbS6QVySdxbS7eZV7YB2dUjUvX27xA0TIGtfxQ5v-tQjwlT5tTB-O=w240-h480',
+    status: 'pending-review',
+  },
+  {
+    id: 'telegram-premium',
+    name: 'Telegram Premium',
+    description: 'Официальная подписка',
+    icon: '⭐',
+    imageUrl: 'https://play-lh.googleusercontent.com/PyZ3akMGXPV0tKKirKNwfO--PSQW3FHR6rD_H9mAaukZ8LiHyYFuBLeU8UZ2ok6r5SP79-3prkfybWKh98AZAD0=w240-h480',
+    status: 'pending-review',
+  },
+]

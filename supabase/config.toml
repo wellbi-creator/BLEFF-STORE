@@ -1,0 +1,13 @@
+project_id = "inejzjeefefmjgayjpeq"
+
+[functions.telegram-auth]
+verify_jwt = false
+
+[functions.admin-enroll]
+verify_jwt = false
+
+[functions.admin-auth]
+verify_jwt = false
+
+[functions.admin-api]
+verify_jwt = false
