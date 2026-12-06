@@ -84,34 +84,47 @@ export default function App() {
   }, [search])
 
 
-  const gameField = (gameName: string) => {
+  const gameFields = (gameName: string) => {
     const name = gameName.toLowerCase()
-    if (name === 'brawl stars') return { key: 'player_tag', label: 'Игровой тег Brawl Stars', placeholder: '#ABC123', hint: 'Укажи тег игрока из профиля. Пароль и коды Supercell ID не нужны.' }
-    if (name === 'pubg mobile') return { key: 'player_id', label: 'Игровой ID PUBG Mobile', placeholder: 'Например, 5123456789', hint: 'Введи числовой ID своего игрового аккаунта.' }
-    if (name === 'free fire') return { key: 'player_uid', label: 'UID Free Fire', placeholder: 'Введи свой UID', hint: 'UID можно посмотреть в профиле игры.' }
-    if (name === 'standoff 2') return { key: 'player_id', label: 'ID игрока Standoff 2', placeholder: 'Введи ID профиля', hint: 'Укажи ID игрового профиля, чтобы мы могли выполнить заказ.' }
-    return null
+    if (name === 'brawl stars') return [{ key: 'player_tag', label: 'Игровой тег Brawl Stars', placeholder: '#ABC123', hint: 'Укажи тег игрока из профиля. Пароль и коды Supercell ID не нужны.' }]
+    if (name === 'pubg mobile') return [{ key: 'player_id', label: 'Игровой ID PUBG Mobile', placeholder: 'Например, 5123456789', hint: 'Введи числовой ID своего игрового аккаунта.' }]
+    if (name === 'free fire') return [{ key: 'player_uid', label: 'UID Free Fire', placeholder: 'Введи свой UID', hint: 'UID можно посмотреть в профиле игры.' }]
+    if (name === 'standoff 2') return [{ key: 'player_id', label: 'ID игрока Standoff 2', placeholder: 'Введи ID профиля', hint: 'Укажи ID игрового профиля, чтобы мы могли выполнить заказ.' }]
+    if (name === 'mobile legends') return [
+      { key: 'user_id', label: 'User ID игрока', placeholder: 'Например, 123456789', hint: 'Найди User ID в игровом профиле.' },
+      { key: 'zone_id', label: 'Zone ID (Server ID)', placeholder: 'Например, 1234', hint: 'Укажи Zone ID рядом с User ID.' },
+    ]
+    return []
   }
 
   const submitCheckout = async () => {
     if (!selectedProduct) return
     const game = selectedCategory?.name ?? ''
-    const field = gameField(game)
+    const fields = gameFields(game)
     const webApp = getTelegramWebApp()
     if (!webApp?.initData) { setCheckoutError('Открой магазин через Telegram, чтобы оформить и оплатить заказ.'); return }
-    const value = field ? (customerFields[field.key] ?? '').trim() : ''
-    if (field && !value) { setCheckoutError('Заполни поле «' + field.label + '».'); return }
-    if ((game.toLowerCase() === 'pubg mobile' || game.toLowerCase() === 'free fire') && !/^\d{5,20}$/.test(value)) {
+    const submittedFields: Record<string, string> = {}
+    for (const field of fields) {
+      const value = (customerFields[field.key] ?? '').trim()
+      if (!value) { setCheckoutError('Заполни поле «' + field.label + '».'); return }
+      submittedFields[field.key] = value
+    }
+    const onlyDigits = (value: string, min: number, max: number) => new RegExp('^\\d{' + min + ',' + max + '}$').test(value)
+    if ((game.toLowerCase() === 'pubg mobile' || game.toLowerCase() === 'free fire') && !onlyDigits(Object.values(submittedFields)[0] ?? '', 5, 20)) {
       setCheckoutError('ID должен содержать от 5 до 20 цифр.'); return
     }
-    if (game.toLowerCase() === 'brawl stars' && !/^#?[A-Za-z0-9]{3,20}$/.test(value)) {
+    if (game.toLowerCase() === 'mobile legends') {
+      if (!onlyDigits(submittedFields.user_id ?? '', 5, 15)) { setCheckoutError('User ID должен содержать от 5 до 15 цифр.'); return }
+      if (!onlyDigits(submittedFields.zone_id ?? '', 1, 6)) { setCheckoutError('Zone ID должен содержать от 1 до 6 цифр.'); return }
+    }
+    if (game.toLowerCase() === 'brawl stars' && !/^#?[A-Za-z0-9]{3,20}$/.test(submittedFields.player_tag ?? '')) {
       setCheckoutError('Проверь игровой тег. Допускаются буквы и цифры, можно с # в начале.'); return
     }
     setCheckoutBusy(true); setCheckoutError(null); setCheckoutMessage(null)
     try {
       const response = await fetch((import.meta.env.VITE_SUPABASE_URL as string) + '/functions/v1/store-checkout', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: webApp.initData, productId: selectedProduct.id, customerFields: field ? { [field.key]: value } : {} }),
+        body: JSON.stringify({ initData: webApp.initData, productId: selectedProduct.id, customerFields: submittedFields }),
       })
       const result = await response.json()
       if (!response.ok || !result.invoiceUrl) {
@@ -249,12 +262,16 @@ export default function App() {
               <h2>{selectedProduct.name}</h2>
               <p className="sheet-game">{selectedCategory.name} · {selectedProduct.product_category_name ?? 'Товар'}</p>
               <div className="sheet-price">{selectedProduct.price_stars} ⭐</div>
-              {gameField(selectedCategory.name) ? (
-                <label className="checkout-field">
-                  <span>{gameField(selectedCategory.name)?.label}</span>
-                  <input value={customerFields[gameField(selectedCategory.name)!.key] ?? ''} onChange={(event) => setCustomerFields({ [gameField(selectedCategory.name)!.key]: event.target.value })} placeholder={gameField(selectedCategory.name)?.placeholder} autoComplete="off" />
-                  <small>{gameField(selectedCategory.name)?.hint}</small>
-                </label>
+              {gameFields(selectedCategory.name).length > 0 ? (
+                <div className="checkout-fields">
+                  {gameFields(selectedCategory.name).map((field) => (
+                    <label className="checkout-field" key={field.key}>
+                      <span>{field.label}</span>
+                      <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode="numeric" />
+                      <small>{field.hint}</small>
+                    </label>
+                  ))}
+                </div>
               ) : <div className="checkout-info">Для этого товара дополнительные игровые данные не требуются.</div>}
               {checkoutError && <div className="checkout-error">{checkoutError}</div>}
               {checkoutMessage && <div className="checkout-message">{checkoutMessage}</div>}
