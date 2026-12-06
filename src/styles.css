@@ -211,3 +211,63 @@ button { color: inherit; }
   .product-image { height: 112px; }
   .product-copy { padding: 9px; }
 }
+
+
+/* Premium typographic product covers: one distinct tile per catalog item, no stock art. */
+.product-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 148px;
+  overflow: hidden;
+  padding: 13px 13px 15px;
+  background: linear-gradient(135deg, #17345a, #10182b 75%);
+  border-bottom: 1px solid #ffffff12;
+}
+.product-cover:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 190px;
+  height: 190px;
+  right: -62px;
+  top: -88px;
+  border: 1px solid #ffffff22;
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px #ffffff08, 0 0 0 38px #ffffff05, 0 0 65px #55aaff22;
+}
+.product-cover:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 130px;
+  height: 130px;
+  right: 12px;
+  bottom: -96px;
+  border-radius: 50%;
+  background: #64b5ff44;
+  filter: blur(28px);
+}
+.cover-topline { display:flex; align-items:center; justify-content:space-between; color:#d5e9ff9c; font-size:8px; font-weight:900; letter-spacing:.2em; }
+.cover-spark { color:#b8dcff; font-size:19px; text-shadow:0 0 18px #8ac8ff; }
+.cover-content { position:relative; z-index:1; display:flex; flex-direction:column; gap:7px; max-width:88%; }
+.cover-content small { color:#b9d8fa; font-size:8px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.cover-content strong { color:#fff; font-size:clamp(15px, 4vw, 21px); font-weight:900; line-height:1.12; letter-spacing:-.045em; overflow-wrap:anywhere; text-shadow:0 2px 18px #0005; }
+.cover-orbit { position:absolute; right:22px; bottom:17px; width:45px; height:45px; border:1px solid #ffffff35; border-radius:50%; box-shadow:0 0 24px #ffffff15, inset 0 0 18px #ffffff12; }
+.cover-1 { background:linear-gradient(135deg,#40205e,#161b36 78%); }
+.cover-1:after { background:#e879f944; }
+.cover-2 { background:linear-gradient(135deg,#174b56,#101b30 78%); }
+.cover-2:after { background:#4de0cf44; }
+.cover-3 { background:linear-gradient(135deg,#594019,#1c1b2c 78%); }
+.cover-3:after { background:#ffd36b44; }
+.cover-4 { background:linear-gradient(135deg,#253b71,#11182d 78%); }
+.cover-4:after { background:#75a7ff44; }
+.cover-5 { background:linear-gradient(135deg,#56303d,#171a30 78%); }
+.cover-5:after { background:#ff8caa44; }
+.cover-6 { background:linear-gradient(135deg,#254a36,#101d2c 78%); }
+.cover-6:after { background:#7be6a044; }
+.cover-7 { background:linear-gradient(135deg,#4a315f,#17182f 78%); }
+.cover-7:after { background:#c49bff44; }
+@media (max-width:380px) { .product-cover { height:126px; padding:11px; } .cover-content strong { font-size:15px; } }
