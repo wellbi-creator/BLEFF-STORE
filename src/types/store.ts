@@ -5,6 +5,7 @@ export interface StoreCategory {
   name: string
   description: string
   icon: string
+  imageUrl?: string
   status: CategoryStatus
 }
 
