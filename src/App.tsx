@@ -54,18 +54,17 @@ export default function App() {
     }
     setDemoLoading(true)
     setDemoError(null)
-    supabase.rpc('get_demo_catalog_products', { p_game_name: selectedCategory.name })
-      .then(({ data, error }) => {
-        if (cancelled) return
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_demo_catalog_products', { p_game_name: selectedCategory.name })
         if (error) throw error
-        setDemoProducts((data ?? []) as DemoProduct[])
-      })
-      .catch(() => {
+        if (!cancelled) setDemoProducts((data ?? []) as DemoProduct[])
+      } catch {
         if (!cancelled) setDemoError('Не удалось загрузить демонстрационные товары. Попробуй обновить страницу.')
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setDemoLoading(false)
-      })
+      }
+    })()
     return () => { cancelled = true }
   }, [selectedCategory])
 
