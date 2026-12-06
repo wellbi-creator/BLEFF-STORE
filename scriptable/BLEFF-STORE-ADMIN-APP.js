@@ -8,11 +8,17 @@ const API_URL = BASE + "/admin-api";
 const ACCESS_KEY = "bleff_admin_access_v1";
 const REFRESH_KEY = "bleff_admin_refresh_v1";
 
-function saveTokens(data){Keychain.set(ACCESS_KEY,data.accessToken);Keychain.set(REFRESH_KEY,data.refreshToken);}
+function saveTokens(data){
+  const access=String(data&&data.accessToken||"");
+  const refresh=String(data&&data.refreshToken||"");
+  if(access.split(".").length!==3||refresh.length<30)throw new Error("Сервер вернул некорректную сессию. Токены не сохранены.");
+  Keychain.set(ACCESS_KEY,access);
+  Keychain.set(REFRESH_KEY,refresh);
+}
 function clearTokens(){if(Keychain.contains(ACCESS_KEY))Keychain.remove(ACCESS_KEY);if(Keychain.contains(REFRESH_KEY))Keychain.remove(REFRESH_KEY);}
 async function post(url,body,bearer){
   const req=new Request(url);req.method="POST";req.timeoutInterval=30;
-  req.headers={"Content-Type":"application/json"};if(bearer)req.headers.Authorization="Bearer "+bearer;
+  req.headers={"Content-Type":"application/json",...(bearer?{"Authorization":"Bearer "+String(bearer)}:{})};
   req.body=JSON.stringify(body);const raw=await req.loadString();let json;
   try{json=JSON.parse(raw);}catch{throw new Error("Сервер вернул некорректный ответ.");}
   const status=req.response?req.response.statusCode:0;
@@ -26,8 +32,12 @@ async function refreshSession(){
   catch(e){clearTokens();return false;}
 }
 async function adminApi(action,payload){
-  const access=Keychain.contains(ACCESS_KEY)?Keychain.get(ACCESS_KEY):"";
-  try{return (await post(API_URL,{action,payload:payload||{}},access)).data;}
+  const access=Keychain.contains(ACCESS_KEY)?String(Keychain.get(ACCESS_KEY)||""):"";
+  if(access.split(".").length!==3){
+    if(!(await refreshSession()))throw new Error("Сессия отсутствует или повреждена. Войди заново.");
+  }
+  const currentAccess=Keychain.contains(ACCESS_KEY)?String(Keychain.get(ACCESS_KEY)||""):"";
+  try{return (await post(API_URL,{action,payload:payload||{}},currentAccess)).data;}
   catch(e){
     const msg=String(e.message||e);
     if(msg.includes("access_token")||msg.includes("session_revoked")){
