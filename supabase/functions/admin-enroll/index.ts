@@ -202,7 +202,7 @@ Deno.serve(async (req: Request) => {
     return reply(503, { error: "admin_enrollment_not_configured" });
   }
 
-  let body: { action?: unknown; initData?: unknown; bootstrapSecret?: unknown; code?: unknown };
+  let body: { action?: unknown; bootstrapSecret?: unknown; code?: unknown };
   try {
     const raw = await req.text();
     if (raw.length > 16_384) return reply(413, { error: "payload_too_large" });
@@ -211,17 +211,8 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "invalid_json" });
   }
 
-  if (typeof body.action !== "string" ||
-      !["begin", "confirm"].includes(body.action) ||
-      typeof body.initData !== "string" ||
-      typeof body.bootstrapSecret !== "string" ||
-      body.bootstrapSecret.length > 256) {
+  if (typeof body.action !== "string" || !["begin", "confirm"].includes(body.action)) {
     return reply(400, { error: "invalid_request" });
-  }
-
-  const user = await verifyInitData(body.initData, botToken);
-  if (!user || String(user.id) !== adminTelegramId) {
-    return reply(401, { error: "owner_telegram_auth_required" });
   }
 
   try {
@@ -230,41 +221,42 @@ Deno.serve(async (req: Request) => {
     });
     if (locked) return reply(429, { error: "enrollment_temporarily_locked" });
 
-    if (!constantTimeEqual(body.bootstrapSecret, bootstrapSecret)) {
-      await rpc(supabaseUrl, serviceKey, "admin_enrollment_record_failure", {
-        p_telegram_user_id: Number(adminTelegramId),
-      });
-      return reply(401, { error: "bootstrap_invalid" });
-    }
-
     const key = await encryptionKey();
 
     if (body.action === "begin") {
+      if (typeof body.bootstrapSecret !== "string" ||
+          body.bootstrapSecret.length < 40 || body.bootstrapSecret.length > 256) {
+        return reply(400, { error: "bootstrap_required" });
+      }
+      if (!constantTimeEqual(body.bootstrapSecret, bootstrapSecret)) {
+        await rpc(supabaseUrl, serviceKey, "admin_enrollment_record_failure", {
+          p_telegram_user_id: Number(adminTelegramId),
+        });
+        return reply(401, { error: "bootstrap_invalid" });
+      }
+
       const generatedSeed = base32Encode(crypto.getRandomValues(new Uint8Array(20)));
       const encryptedSeed = await encryptSeed(generatedSeed, key);
-      const rows = await rpc<Array<{ is_active: boolean; totp_secret_encrypted: string }>>(
-        supabaseUrl, serviceKey, "admin_begin_enrollment", {
-          p_telegram_user_id: Number(adminTelegramId),
-          p_totp_secret_encrypted: encryptedSeed,
-        },
-      );
-      if (!Array.isArray(rows) || rows.length === 0) {
-        return reply(409, { error: "admin_already_enrolled" });
-      }
-      const seed = await decryptSeed(rows[0].totp_secret_encrypted, key);
+      const started = await rpc<boolean>(supabaseUrl, serviceKey, "admin_start_enrollment", {
+        p_telegram_user_id: Number(adminTelegramId),
+        p_totp_secret_encrypted: encryptedSeed,
+      });
+      if (started !== true) return reply(409, { error: "bootstrap_already_used_or_admin_exists" });
+
       await rpc(supabaseUrl, serviceKey, "admin_enrollment_clear_failures", {
         p_telegram_user_id: Number(adminTelegramId),
       });
-      const uri = `otpauth://totp/BLEFF%20STORE:owner?secret=${seed}&issuer=BLEFF%20STORE&algorithm=SHA1&digits=6&period=30`;
+      const uri = `otpauth://totp/BLEFF%20STORE:owner?secret=${generatedSeed}&issuer=BLEFF%20STORE&algorithm=SHA1&digits=6&period=30`;
       return reply(200, {
         status: "totp_setup_required",
-        secret: seed,
+        secret: generatedSeed,
         otpauthUri: uri,
-        instructions: "Add this key to an authenticator app, then send action=confirm with the current 6-digit code.",
+        expiresInSeconds: 1200,
+        instructions: "Save this key in an authenticator app now. It is shown only once. Then confirm with the current 6-digit code.",
       });
     }
 
-    if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code)) {
+    if (typeof body.code !== "string" || !/^\\d{6}$/.test(body.code)) {
       return reply(400, { error: "totp_code_required" });
     }
 
