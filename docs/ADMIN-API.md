@@ -31,6 +31,6 @@ Do not set ADMIN_BOOTSTRAP_SECRET again after enrollment. Remove it after succes
 - Failed TOTP attempts use the enrollment lockout table/RPCs.
 - Every mutation is validated on the server and written to the audit log.
 - Product activation is blocked unless supplier_verified=true.
-- Checkout fields are managed per product (text, number, email, select).
+- Products are assigned to a game and a game-specific product category (e.g. Brawl Stars → Gems / Brawl Pass); the database rejects mismatched game/category pairs.\n- Checkout fields are managed per product (text, number, email, select).
 - Store banners are public-read only when active; all writes require the authenticated admin API.
 - Order status changes use an explicit allowed-transition list. Paid orders can move to processing/completed; pending orders can be cancelled. Refund actions remain disabled until a server-side Telegram Stars refund workflow is implemented.
