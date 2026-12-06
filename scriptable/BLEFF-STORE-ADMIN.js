@@ -20,9 +20,11 @@ async function post(url,body,bearer) {
 async function promptText(title,message,value,secure) {
   const a=new Alert();a.title=title;a.message=message;
   if(secure)a.addSecureTextField("Значение",value||"");else a.addTextField("Значение",value||"");
-  a.addCancelAction("Отмена");a.addAction("Сохранить");return (await a.presentAlert())===1?a.textFieldValue(0).trim():null;
+  a.addCancelAction("Отмена");a.addAction("Сохранить");
+  // Scriptable returns 0 for the first regular action; cancel is -1.
+  return (await a.presentAlert())===0?a.textFieldValue(0).trim():null;
 }
-async function yesNo(title,message){const a=new Alert();a.title=title;a.message=message;a.addCancelAction("Нет");a.addAction("Да");return(await a.presentAlert())===1;}
+async function yesNo(title,message){const a=new Alert();a.title=title;a.message=message;a.addCancelAction("Нет");a.addAction("Да");return(await a.presentAlert())===0;}
 async function choose(title,values){const a=new Alert();a.title=title;values.forEach(v=>a.addAction(v));a.addCancelAction("Отмена");const i=await a.presentSheet();return i<0||i>=values.length?-1:i;}
 async function message(title,text){const a=new Alert();a.title=title;a.message=text;a.addAction("ОК");await a.presentAlert();}
 async function login(){
