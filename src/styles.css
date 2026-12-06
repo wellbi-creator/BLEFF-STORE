@@ -339,3 +339,11 @@ button { color: inherit; }
   cursor: pointer;
 }
 .username-autofill:active { transform: translateY(1px); background: #2464a044; }
+
+
+/* Telegram Mini App: keep the viewport fixed while preserving normal scrolling/swipes */
+html, body, #root { width:100%; min-height:100%; overscroll-behavior-y: contain; }
+html, body { -webkit-text-size-adjust:100%; touch-action:pan-x pan-y; }
+body { -webkit-user-select:none; user-select:none; }
+input, textarea, select { -webkit-user-select:text; user-select:text; touch-action:pan-x pan-y; }
+button, a { -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
