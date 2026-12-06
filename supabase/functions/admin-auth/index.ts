@@ -111,32 +111,40 @@ Deno.serve(async(req:Request)=>{
   const ownerId=Deno.env.get("ADMIN_TELEGRAM_ID")??"";
   if(!url||!service||!/^\d{1,20}$/.test(ownerId)||!Number.isSafeInteger(Number(ownerId)))
     return reply(503,{error:"admin_auth_not_configured"});
+  let stage="session_signing_key";
   try{
     const key=await signingKey();
     if(action==="login"){
+      stage="check_login_lock";
       const code=typeof body.code==="string"?body.code:"";
       if(!/^\d{6}$/.test(code)) return reply(400,{error:"totp_code_required"});
       const locked=await rpc<boolean>(url,service,"admin_enrollment_is_locked",{p_telegram_user_id:Number(ownerId)});
       if(locked) return reply(429,{error:"login_temporarily_locked"});
+      stage="lookup_owner";
       const owners=await rpc<Array<{admin_id:string;is_active:boolean;totp_secret_encrypted:string}>>(url,service,"admin_auth_get_owner",{p_telegram_user_id:Number(ownerId)});
       const owner=owners?.[0];
       if(!owner||!owner.is_active||!owner.totp_secret_encrypted) return reply(403,{error:"admin_not_enrolled"});
+      stage="decrypt_totp_secret";
       const encryptionSecret=Deno.env.get("ADMIN_TOTP_ENCRYPTION_KEY")??"";
       if(!/^[A-Za-z0-9]{32}$/.test(encryptionSecret)) return reply(503,{error:"totp_encryption_not_configured"});
       const enc=new TextEncoder().encode(encryptionSecret);
       if(enc.length!==32) return reply(503,{error:"totp_encryption_not_configured"});
       const aes=await crypto.subtle.importKey("raw",enc,{name:"AES-GCM"},false,["decrypt"]);
       const seed=await decryptSeed(owner.totp_secret_encrypted,aes);
+      stage="verify_totp";
       if(!await verifyTotp(seed,code)){
         await rpc(url,service,"admin_enrollment_record_failure",{p_telegram_user_id:Number(ownerId)});
         return reply(401,{error:"totp_invalid"});
       }
+      stage="clear_login_failures";
       await rpc(url,service,"admin_enrollment_clear_failures",{p_telegram_user_id:Number(ownerId)});
       const refresh=randomToken(), jti=uuid(), expires=new Date(Date.now()+30*86400000).toISOString();
+      stage="create_admin_session";
       const sessionId=await rpc<string>(url,service,"admin_auth_create_session",{
         p_admin_user_id:owner.admin_id,p_refresh_token_hash:await sha256(refresh),
         p_access_token_jti:jti,p_expires_at:expires
       });
+      stage="issue_access_token";
       const access=await issue(owner.admin_id,sessionId,jti,key);
       return reply(200,{accessToken:access,refreshToken:refresh,expiresIn:600,refreshExpiresAt:expires});
     }
@@ -165,7 +173,12 @@ Deno.serve(async(req:Request)=>{
       p_session_id:claims.sid,p_admin_user_id:claims.sub
     });
     return reply(200,{loggedOut:revoked===true});
-  }catch{
+  }catch(error){
+    console.error("[admin-auth] request failed", {
+      action: String(action),
+      stage,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return reply(503,{error:"admin_auth_unavailable"});
   }
 });
