@@ -14,6 +14,8 @@ interface DemoProduct {
   image_url: string | null
   price_stars: number
   product_category_name: string | null
+  status: string
+  is_demo: boolean
 }
 
 export default function App() {
@@ -102,7 +104,7 @@ export default function App() {
             <p className="detail-description">{selectedCategory.description}</p>
             <div className="availability-panel">
               <span className="availability-dot" />
-              <div><b>Демонстрационный каталог</b><small>Карточки нужны для настройки внешнего вида. Это не реальные предложения магазина.</small></div>
+              <div><b>Каталог товаров</b><small>Здесь отображаются опубликованные товары и отдельные тестовые карточки. К заказу доступны только опубликованные позиции.</small></div>
             </div>
             {demoLoading ? <div className="empty-search">Загружаем товары…</div> : demoError ? <div className="empty-search">{demoError}</div> : (
               <section className="product-grid" aria-label="Демонстрационные товары">
@@ -114,21 +116,21 @@ export default function App() {
                         <small>{selectedCategory.name}</small>
                         <strong>{product.name.replace(/\s*[·—-]\s*DEMO.*$/i, '').replace(/\s*[·—-]\s*тест.*$/i, '')}</strong>
                       </div>
-                      <span className="demo-ribbon">ТЕСТ</span>
+                      {product.is_demo && <span className="demo-ribbon">ТЕСТ</span>}
                       <div className="cover-orbit" />
                     </div>
                     <div className="product-copy">
                       <small>{product.product_category_name ?? 'Демонстрационный товар'}</small>
                       <b>{product.name}</b>
                       <p>{product.description}</p>
-                      <div className="product-price"><span>1 ⭐</span><em>НЕ ПРОДАЁТСЯ</em></div>
+                      <div className="product-price"><span>{product.is_demo ? '1 ⭐' : `${product.price_stars} ⭐`}</span><em>{product.is_demo ? 'НЕ ПРОДАЁТСЯ' : 'ДОСТУПЕН'}</em></div>
                     </div>
                   </article>
                 ))}
               </section>
             )}
-            {!demoLoading && !demoError && demoProducts.length === 0 && <div className="empty-search">В этой категории пока нет тестовых карточек.</div>}
-            <p className="detail-footnote">Все позиции находятся в статусе «Черновик», не подтверждены поставщиком и не могут быть заказаны. Изменяй их через Scriptable → Товары.</p>
+            {!demoLoading && !demoError && demoProducts.length === 0 && <div className="empty-search">В этой категории пока нет опубликованных товаров.</div>}
+            <p className="detail-footnote">Тестовые карточки нельзя заказать. Для публикации товара в Scriptable → Товары установи статус «active» и отметь «Поставщик проверен» только после проверки поставки.</p>
           </motion.section>
         ) : (
           <motion.div key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
