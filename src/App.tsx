@@ -292,7 +292,7 @@ export default function App() {
                           {field.options.map(option => <option key={option} value={option}>{option}</option>)}
                         </select>
                       ) : (
-                        <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode={field.key === 'supercell_id_email' ? 'email' : 'numeric'} type={field.key === 'supercell_id_email' ? 'email' : 'text'} />
+                        <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode={field.key === 'supercell_id_email' ? 'email' : field.key === 'telegram_username' ? 'text' : 'numeric'} type={field.key === 'supercell_id_email' ? 'email' : 'text'} />
                       )}
                       {field.key === 'telegram_username' && (
                         <button type="button" className="username-autofill" onClick={() => {
