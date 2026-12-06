@@ -124,7 +124,10 @@ async function logout(){
  clearTokens();await message("Выход выполнен","Сессия отозвана.");
 }
 async function main(){
- if(!(await ensureLogin()))return;
+ let authenticated=false;
+ try{authenticated=await ensureLogin();}
+ catch(e){await message("Ошибка входа",String(e.message||e));return;}
+ if(!authenticated)return;
  while(true){
   const i=await choose("BLEFF STORE · ADMIN",["📊 Обзор","📦 Товары","🗂 Категории","🎮 Игры","🧩 Поля заказа","🖼 Баннеры","🧾 Заказы","🎟 Промокоды","⚙️ Настройки","💬 Поддержка","📜 Журнал действий","🔒 Выйти"]);
   if(i<0)return;
