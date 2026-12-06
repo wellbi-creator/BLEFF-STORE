@@ -324,7 +324,6 @@ end;
 $function$
 
 
-
 revoke all on function public.admin_auth_get_owner(bigint) from public,anon,authenticated;
 revoke all on function public.admin_auth_create_session(uuid,text,text,timestamptz) from public,anon,authenticated;
 revoke all on function public.admin_auth_rotate_session(text,text,text,timestamptz) from public,anon,authenticated;
