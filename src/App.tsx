@@ -141,7 +141,7 @@ export default function App() {
     setCheckoutBusy(true); setCheckoutError(null); setCheckoutMessage(null)
     try {
       const response = await fetch((import.meta.env.VITE_SUPABASE_URL as string) + '/functions/v1/store-checkout', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string },
         body: JSON.stringify({ initData: webApp.initData, productId: selectedProduct.id, customerFields: submittedFields }),
       })
       const result = await response.json()
@@ -163,8 +163,10 @@ export default function App() {
           else if (status === 'cancelled') setCheckoutMessage('Оплата отменена. Заказ останется неоплаченным.')
           else if (status === 'failed') setCheckoutError('Telegram не смог обработать оплату. Попробуй ещё раз.')
         })
+      } else if (webApp.openLink) {
+        webApp.openLink(result.invoiceUrl)
       } else {
-        window.open(result.invoiceUrl, '_blank', 'noopener,noreferrer')
+        window.location.assign(result.invoiceUrl)
       }
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : 'Ошибка оформления заказа.')
