@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Gamepad2, Gem, Search, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { initializeTelegram } from './lib/telegram'
+import { getTelegramWebApp, initializeTelegram } from './lib/telegram'
 import { authenticateTelegram } from './lib/auth'
 import { STORE_CATEGORIES } from './data/catalog'
 import { supabase } from './lib/supabase'
@@ -26,6 +26,11 @@ export default function App() {
   const [demoProducts, setDemoProducts] = useState<DemoProduct[]>([])
   const [demoLoading, setDemoLoading] = useState(false)
   const [demoError, setDemoError] = useState<string | null>(null)
+  const [selectedProduct, setSelectedProduct] = useState<DemoProduct | null>(null)
+  const [customerFields, setCustomerFields] = useState<Record<string, string>>({})
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
+  const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null)
 
   useEffect(() => {
     initializeTelegram()
@@ -78,6 +83,62 @@ export default function App() {
     )
   }, [search])
 
+
+  const gameField = (gameName: string) => {
+    const name = gameName.toLowerCase()
+    if (name === 'brawl stars') return { key: 'player_tag', label: 'Игровой тег Brawl Stars', placeholder: '#ABC123', hint: 'Укажи тег игрока из профиля. Пароль и коды Supercell ID не нужны.' }
+    if (name === 'pubg mobile') return { key: 'player_id', label: 'Игровой ID PUBG Mobile', placeholder: 'Например, 5123456789', hint: 'Введи числовой ID своего игрового аккаунта.' }
+    if (name === 'free fire') return { key: 'player_uid', label: 'UID Free Fire', placeholder: 'Введи свой UID', hint: 'UID можно посмотреть в профиле игры.' }
+    if (name === 'standoff 2') return { key: 'player_id', label: 'ID игрока Standoff 2', placeholder: 'Введи ID профиля', hint: 'Укажи ID игрового профиля, чтобы мы могли выполнить заказ.' }
+    return null
+  }
+
+  const submitCheckout = async () => {
+    if (!selectedProduct) return
+    const game = selectedCategory?.name ?? ''
+    const field = gameField(game)
+    const webApp = getTelegramWebApp()
+    if (!webApp?.initData) { setCheckoutError('Открой магазин через Telegram, чтобы оформить и оплатить заказ.'); return }
+    const value = field ? (customerFields[field.key] ?? '').trim() : ''
+    if (field && !value) { setCheckoutError('Заполни поле «' + field.label + '».'); return }
+    if ((game.toLowerCase() === 'pubg mobile' || game.toLowerCase() === 'free fire') && !/^\d{5,20}$/.test(value)) {
+      setCheckoutError('ID должен содержать от 5 до 20 цифр.'); return
+    }
+    if (game.toLowerCase() === 'brawl stars' && !/^#?[A-Za-z0-9]{3,20}$/.test(value)) {
+      setCheckoutError('Проверь игровой тег. Допускаются буквы и цифры, можно с # в начале.'); return
+    }
+    setCheckoutBusy(true); setCheckoutError(null); setCheckoutMessage(null)
+    try {
+      const response = await fetch((import.meta.env.VITE_SUPABASE_URL as string) + '/functions/v1/store-checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: webApp.initData, productId: selectedProduct.id, customerFields: field ? { [field.key]: value } : {} }),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.invoiceUrl) {
+        const messages: Record<string, string> = {
+          product_not_available: 'Этот товар сейчас недоступен.',
+          customer_field_required: 'Заполни данные игрового аккаунта.',
+          customer_id_invalid: 'Проверь игровой ID.',
+          player_tag_invalid: 'Проверь игровой тег Brawl Stars.',
+          telegram_auth_invalid_or_expired: 'Сессия Telegram устарела. Закрой и снова открой магазин.',
+        }
+        throw new Error(messages[result.error] ?? 'Не удалось создать счёт. Попробуй ещё раз.')
+      }
+      setCheckoutMessage('Заказ ' + result.orderNumber + ' создан. Открой оплату Telegram Stars.')
+      if (webApp.openInvoice) {
+        webApp.openInvoice(result.invoiceUrl, (status) => {
+          if (status === 'paid') setCheckoutMessage('Оплата заказа ' + result.orderNumber + ' отправлена на подтверждение Telegram. Следи за сообщениями бота.')
+          else if (status === 'cancelled') setCheckoutMessage('Оплата отменена. Заказ останется неоплаченным.')
+          else if (status === 'failed') setCheckoutError('Telegram не смог обработать оплату. Попробуй ещё раз.')
+        })
+      } else {
+        window.open(result.invoiceUrl, '_blank', 'noopener,noreferrer')
+      }
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : 'Ошибка оформления заказа.')
+    } finally { setCheckoutBusy(false) }
+  }
+
   const openCategory = (category: StoreCategory) => {
     setSelectedCategory(category)
     setSearch('')
@@ -109,7 +170,7 @@ export default function App() {
             {demoLoading ? <div className="empty-search">Загружаем товары…</div> : demoError ? <div className="empty-search">{demoError}</div> : (
               <section className="product-grid" aria-label="Демонстрационные товары">
                 {demoProducts.map((product, index) => (
-                  <article className="product-card" key={product.id}>
+                  <button type="button" className={"product-card product-card-button " + (product.is_demo ? "is-demo" : "")} key={product.id} disabled={product.is_demo} onClick={() => { setSelectedProduct(product); setCustomerFields({}); setCheckoutError(null); setCheckoutMessage(null) }}>
                     <div className={`product-cover cover-${index % 8}`}>
                       <div className="cover-topline"><span>BLEFF STORE</span><span className="cover-spark">✦</span></div>
                       <div className="cover-content">
@@ -125,7 +186,7 @@ export default function App() {
                       <p>{product.description}</p>
                       <div className="product-price"><span>{product.is_demo ? '1 ⭐' : `${product.price_stars} ⭐`}</span><em>{product.is_demo ? 'НЕ ПРОДАЁТСЯ' : 'ДОСТУПЕН'}</em></div>
                     </div>
-                  </article>
+                  </button>
                 ))}
               </section>
             )}
@@ -173,6 +234,35 @@ export default function App() {
               ))}
             </section>
             {visibleCategories.length === 0 && <div className="empty-search">Ничего не найдено. Попробуй другое название.</div>}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+
+      <AnimatePresence>
+        {selectedProduct && selectedCategory && (
+          <motion.div className="checkout-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !checkoutBusy && setSelectedProduct(null)}>
+            <motion.section className="checkout-sheet" role="dialog" aria-modal="true" aria-label="Оформление заказа" initial={{ y: 35, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 35, opacity: 0 }} onClick={(event) => event.stopPropagation()}>
+              <div className="sheet-handle" />
+              <button className="sheet-close" onClick={() => setSelectedProduct(null)} aria-label="Закрыть"><X size={18} /></button>
+              <span className="eyebrow">BLEFF STORE / ОФОРМЛЕНИЕ</span>
+              <h2>{selectedProduct.name}</h2>
+              <p className="sheet-game">{selectedCategory.name} · {selectedProduct.product_category_name ?? 'Товар'}</p>
+              <div className="sheet-price">{selectedProduct.price_stars} ⭐</div>
+              {gameField(selectedCategory.name) ? (
+                <label className="checkout-field">
+                  <span>{gameField(selectedCategory.name)?.label}</span>
+                  <input value={customerFields[gameField(selectedCategory.name)!.key] ?? ''} onChange={(event) => setCustomerFields({ [gameField(selectedCategory.name)!.key]: event.target.value })} placeholder={gameField(selectedCategory.name)?.placeholder} autoComplete="off" />
+                  <small>{gameField(selectedCategory.name)?.hint}</small>
+                </label>
+              ) : <div className="checkout-info">Для этого товара дополнительные игровые данные не требуются.</div>}
+              {checkoutError && <div className="checkout-error">{checkoutError}</div>}
+              {checkoutMessage && <div className="checkout-message">{checkoutMessage}</div>}
+              <button className="primary-button checkout-pay" disabled={checkoutBusy || authState !== 'verified'} onClick={submitCheckout}>
+                {checkoutBusy ? 'Создаём заказ…' : authState !== 'verified' ? 'Открой через Telegram' : 'Оплатить в Telegram Stars'} <ArrowUpRight size={17} />
+              </button>
+              <p className="checkout-legal">Заказ поступит в обработку после подтверждения успешной оплаты Telegram.</p>
+            </motion.section>
           </motion.div>
         )}
       </AnimatePresence>
