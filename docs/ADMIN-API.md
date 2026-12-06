@@ -6,7 +6,7 @@ The only management UI is Scriptable on the owner's iPhone. The Telegram Mini Ap
 - scriptable/BLEFF-STORE-ADMIN.js: owner console UI. Stores only access/refresh tokens in Scriptable Keychain.
 - admin-auth: TOTP login, 10-minute signed access JWT, 30-day rotating refresh token, logout and session validation.
 - admin-api: validates signed JWT and checks the live database session on every request.
-- admin_api_dispatch: server-side allowlisted actions for dashboard, categories, products, orders, promotions, settings, support and audit log.
+- admin_api_dispatch / admin_api_dispatch_extra: server-side allowlisted actions for dashboard, categories, games, products, checkout fields, banners, orders, promotions, settings, support and audit log.
 
 ## Required Supabase Edge Function secrets
 - ADMIN_TELEGRAM_ID: owner's Telegram numeric ID, server-side only.
@@ -31,4 +31,6 @@ Do not set ADMIN_BOOTSTRAP_SECRET again after enrollment. Remove it after succes
 - Failed TOTP attempts use the enrollment lockout table/RPCs.
 - Every mutation is validated on the server and written to the audit log.
 - Product activation is blocked unless supplier_verified=true.
+- Checkout fields are managed per product (text, number, email, select).
+- Store banners are public-read only when active; all writes require the authenticated admin API.
 - Order status changes use an explicit allowed-transition list. Paid orders can move to processing/completed; pending orders can be cancelled. Refund actions remain disabled until a server-side Telegram Stars refund workflow is implemented.
