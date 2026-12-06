@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-- [x] Repository bootstrap and protected development workflow baseline
+- [x] Repository bootstrap and separate development branch
 - [x] Initial responsive dark/blue Mini App shell and nine category entry points
 - [ ] Define Supabase project and secure environment configuration
 - [ ] Implement database schema, RLS policies, and migration review
