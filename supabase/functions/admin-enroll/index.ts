@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-  if (!botToken || !/^\d{1,20}$/.test(adminTelegramId) || !bootstrapSecret ||
+  if (!/^\d{1,20}$/.test(adminTelegramId) || !Number.isSafeInteger(Number(adminTelegramId)) || !bootstrapSecret ||
       !supabaseUrl || !serviceKey) {
     return reply(503, { error: "admin_enrollment_not_configured" });
   }
