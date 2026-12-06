@@ -90,6 +90,10 @@ export default function App() {
     if (name === 'pubg mobile') return [{ key: 'player_id', label: 'Игровой ID PUBG Mobile', placeholder: 'Например, 5123456789', hint: 'Введи числовой ID своего игрового аккаунта.' }]
     if (name === 'free fire') return [{ key: 'player_uid', label: 'UID Free Fire', placeholder: 'Введи свой UID', hint: 'UID можно посмотреть в профиле игры.' }]
     if (name === 'standoff 2') return [{ key: 'player_id', label: 'ID игрока Standoff 2', placeholder: 'Введи ID профиля', hint: 'Укажи ID игрового профиля, чтобы мы могли выполнить заказ.' }]
+    if (name === 'genshin impact') return [
+      { key: 'player_uid', label: 'Игровой ID (UID)', placeholder: 'Например, 800123456', hint: 'Введи UID своего аккаунта Genshin Impact.' },
+      { key: 'server', label: 'Сервер', placeholder: 'Выбери сервер', hint: 'Сервер обычно указан рядом с игровым UID.', options: ['TW, HK, MO', 'America', 'Asia', 'Europe'] },
+    ]
     if (name === 'mobile legends') return [
       { key: 'user_id', label: 'User ID игрока', placeholder: 'Например, 123456789', hint: 'Найди User ID в игровом профиле.' },
       { key: 'zone_id', label: 'Zone ID (Server ID)', placeholder: 'Например, 1234', hint: 'Укажи Zone ID рядом с User ID.' },
@@ -112,6 +116,12 @@ export default function App() {
     const onlyDigits = (value: string, min: number, max: number) => new RegExp('^\\d{' + min + ',' + max + '}$').test(value)
     if ((game.toLowerCase() === 'pubg mobile' || game.toLowerCase() === 'free fire') && !onlyDigits(Object.values(submittedFields)[0] ?? '', 5, 20)) {
       setCheckoutError('ID должен содержать от 5 до 20 цифр.'); return
+    }
+    if (game.toLowerCase() === 'genshin impact' && !onlyDigits(submittedFields.player_uid ?? '', 9, 9)) {
+      setCheckoutError('UID Genshin Impact должен содержать 9 цифр.'); return
+    }
+    if (game.toLowerCase() === 'genshin impact' && !['TW, HK, MO', 'America', 'Asia', 'Europe'].includes(submittedFields.server ?? '')) {
+      setCheckoutError('Выбери сервер Genshin Impact.'); return
     }
     if (game.toLowerCase() === 'mobile legends') {
       if (!onlyDigits(submittedFields.user_id ?? '', 5, 15)) { setCheckoutError('User ID должен содержать от 5 до 15 цифр.'); return }
@@ -267,7 +277,14 @@ export default function App() {
                   {gameFields(selectedCategory.name).map((field) => (
                     <label className="checkout-field" key={field.key}>
                       <span>{field.label}</span>
-                      <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode={field.key === 'supercell_id_email' ? 'email' : 'numeric'} type={field.key === 'supercell_id_email' ? 'email' : 'text'} />
+                      {field.options ? (
+                        <select value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))}>
+                          <option value="">{field.placeholder}</option>
+                          {field.options.map(option => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                      ) : (
+                        <input value={customerFields[field.key] ?? ''} onChange={(event) => setCustomerFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.placeholder} autoComplete="off" inputMode={field.key === 'supercell_id_email' ? 'email' : 'numeric'} type={field.key === 'supercell_id_email' ? 'email' : 'text'} />
+                      )}
                       <small>{field.hint}</small>
                     </label>
                   ))}
