@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Gamepad2, Gem, Search, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Gamepad2, Gem, Check, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { getTelegramWebApp, initializeTelegram } from './lib/telegram'
 import { authenticateTelegram } from './lib/auth'
 import { STORE_CATEGORIES } from './data/catalog'
 import { supabase } from './lib/supabase'
 import type { StoreCategory } from './types/store'
+import { useCart } from './lib/cart'
+import { BottomNav, type Tab } from './components/BottomNav'
+import { CartView } from './components/CartView'
+import { ProfileView } from './components/ProfileView'
 
 interface DemoProduct {
   id: string
@@ -16,6 +20,7 @@ interface DemoProduct {
   product_category_name: string | null
   status: string
   is_demo: boolean
+  game_name?: string
 }
 
 export default function App() {
@@ -32,6 +37,9 @@ export default function App() {
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('home')
+  const [telegramId, setTelegramId] = useState<number | null>(null)
+  const cart = useCart()
 
   useEffect(() => {
     initializeTelegram()
@@ -41,6 +49,7 @@ export default function App() {
         if (cancelled) return
         setTelegramUser(result?.user.firstName ?? result?.user.username ?? null)
         setTelegramUsername(result?.user.username ?? null)
+        setTelegramId(result?.user.id ?? null)
         setAuthState(result ? 'verified' : 'preview')
       })
       .catch(() => {
@@ -67,7 +76,9 @@ export default function App() {
       try {
         const { data, error } = await supabase.rpc('get_demo_catalog_products', { p_game_name: selectedCategory.name })
         if (error) throw error
-        if (!cancelled) setDemoProducts((data ?? []) as DemoProduct[])
+        const live = await supabase.rpc('get_store_products', { p_game_name: selectedCategory.name })
+        const liveItems = (live.error ? [] : live.data ?? []) as DemoProduct[]
+        if (!cancelled) setDemoProducts([...liveItems.map(p => ({ ...p, is_demo: false, status: 'active' })), ...((data ?? []) as DemoProduct[])])
       } catch {
         if (!cancelled) setDemoError('Не удалось загрузить демонстрационные товары. Попробуй обновить страницу.')
       } finally {
@@ -159,6 +170,7 @@ export default function App() {
       setCheckoutMessage('Заказ ' + result.orderNumber + ' создан. Открой оплату Telegram Stars.')
       if (webApp.openInvoice) {
         webApp.openInvoice(result.invoiceUrl, (status) => {
+          if (status === 'paid') cart.remove(selectedProduct.id)
           if (status === 'paid') setCheckoutMessage('Оплата заказа ' + result.orderNumber + ' отправлена на подтверждение Telegram. Следи за сообщениями бота.')
           else if (status === 'cancelled') setCheckoutMessage('Оплата отменена. Заказ останется неоплаченным.')
           else if (status === 'failed') setCheckoutError('Telegram не смог обработать оплату. Попробуй ещё раз.')
@@ -173,6 +185,14 @@ export default function App() {
     } finally { setCheckoutBusy(false) }
   }
 
+  const payFromCart = (item: { id: string; name: string; game: string; image: string | null; price: number }) => {
+    const category = STORE_CATEGORIES.find(c => c.name === item.game)
+    if (!category) return
+    setSelectedCategory(category)
+    setSelectedProduct({ id: item.id, name: item.name, description: '', image_url: item.image, price_stars: item.price, product_category_name: null, status: 'active', is_demo: false })
+    setCustomerFields({}); setCheckoutError(null); setCheckoutMessage(null); setTab('home')
+  }
+
   const openCategory = (category: StoreCategory) => {
     setSelectedCategory(category)
     setSearch('')
@@ -181,7 +201,7 @@ export default function App() {
   return (
     <main className="store-shell">
       <header className="topbar">
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSelectedCategory(null) }} aria-label="BLEFF STORE">
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSelectedCategory(null); setTab('home') }} aria-label="BLEFF STORE">
           <span className="brand-mark">B</span>
           <span>BLEFF<span className="brand-light"> STORE</span></span>
         </a>
@@ -189,7 +209,11 @@ export default function App() {
       </header>
 
       <AnimatePresence mode="wait">
-        {selectedCategory ? (
+        {tab === 'cart' ? (
+          <CartView key="cart" items={cart.items} total={cart.total} onRemove={cart.remove} onClear={cart.clear} onReplace={cart.replace} onPay={payFromCart} onCatalog={() => setTab('catalog')} />
+        ) : tab === 'profile' ? (
+          <ProfileView key="profile" name={telegramUser} username={telegramUsername} telegramId={telegramId} verified={authState === 'verified'} />
+        ) : selectedCategory ? (
           <motion.section key={selectedCategory.id} className="category-detail"
             initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}>
             <button className="back-button" onClick={() => setSelectedCategory(null)}><ArrowLeft size={16} /> Все категории</button>
@@ -204,7 +228,7 @@ export default function App() {
             {demoLoading ? <div className="empty-search">Загружаем товары…</div> : demoError ? <div className="empty-search">{demoError}</div> : (
               <section className="product-grid" aria-label="Демонстрационные товары">
                 {demoProducts.map((product, index) => (
-                  <button type="button" className={"product-card product-card-button " + (product.is_demo ? "is-demo" : "")} key={product.id} disabled={product.is_demo} onClick={() => { setSelectedProduct(product); setCustomerFields({}); setCheckoutError(null); setCheckoutMessage(null) }}>
+                  <div className="card-wrap" key={product.id}><button type="button" className={"product-card product-card-button " + (product.is_demo ? "is-demo" : "")} disabled={product.is_demo} onClick={() => { setSelectedProduct(product); setCustomerFields({}); setCheckoutError(null); setCheckoutMessage(null) }}>
                     <div className={`product-cover cover-${index % 8}`}>
                       <div className="cover-topline"><span>BLEFF STORE</span><span className="cover-spark">✦</span></div>
                       <div className="cover-content">
@@ -213,6 +237,7 @@ export default function App() {
                       </div>
                       {product.is_demo && <span className="demo-ribbon">ТЕСТ</span>}
                       <div className="cover-orbit" />
+                      {product.image_url && <img className="cover-img" src={product.image_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
                     </div>
                     <div className="product-copy">
                       <small>{product.product_category_name ?? 'Демонстрационный товар'}</small>
@@ -221,6 +246,8 @@ export default function App() {
                       <div className="product-price"><span>{product.is_demo ? '1 ⭐' : `${product.price_stars} ⭐`}</span><em>{product.is_demo ? 'НЕ ПРОДАЁТСЯ' : 'ДОСТУПЕН'}</em></div>
                     </div>
                   </button>
+                  {!product.is_demo && <button type="button" className={'card-add' + (cart.items.some(i => i.id === product.id) ? ' is-in' : '')} aria-label="В корзину" onClick={() => cart.add({ id: product.id, name: product.name, game: selectedCategory.name, image: product.image_url, price: product.price_stars })}>{cart.items.some(i => i.id === product.id) ? <Check size={16} /> : <Plus size={16} />}</button>}
+                </div>
                 ))}
               </section>
             )}
@@ -229,7 +256,7 @@ export default function App() {
           </motion.section>
         ) : (
           <motion.div key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-            <section className="hero">
+            <section className={'hero' + (tab === 'catalog' ? ' is-hidden' : '')}>
               <div className="hero-orb orb-one" />
               <div className="hero-orb orb-two" />
               <div className="hero-content">
@@ -322,6 +349,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      <BottomNav tab={tab} cartCount={cart.items.length} onChange={(next) => { setTab(next); setSelectedCategory(null); setSelectedProduct(null) }} />
       <footer className="bottom-note"><Gamepad2 size={16} /> BLEFF STORE <span>•</span> Больше игры. Меньше ожидания.</footer>
     </main>
   )
