@@ -117,7 +117,7 @@ export default function App() {
       if (!onlyDigits(submittedFields.user_id ?? '', 5, 15)) { setCheckoutError('User ID должен содержать от 5 до 15 цифр.'); return }
       if (!onlyDigits(submittedFields.zone_id ?? '', 1, 6)) { setCheckoutError('Zone ID должен содержать от 1 до 6 цифр.'); return }
     }
-    if ((game.toLowerCase() === 'brawl stars' || game.toLowerCase() === 'clash of clans') && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(submittedFields.supercell_id_email ?? '')) {
+    if ((game.toLowerCase() === 'brawl stars' || game.toLowerCase() === 'clash of clans') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submittedFields.supercell_id_email ?? '')) {
       setCheckoutError('Укажи корректный email Supercell ID.'); return
     }
     setCheckoutBusy(true); setCheckoutError(null); setCheckoutMessage(null)
