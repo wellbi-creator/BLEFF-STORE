@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { ChevronDown, ChevronUp, Package } from 'lucide-react'
 import { getTelegramWebApp } from '../lib/telegram'
 
 interface Order {
@@ -9,6 +10,11 @@ interface Order {
   created_at: string
   product_name: string | null
   game_name: string | null
+  product_description?: string | null
+  product_category_name?: string | null
+  quantity?: number | null
+  unit_price_stars?: number | null
+  line_total_stars?: number | null
 }
 
 const STATUS: Record<string, string> = {
@@ -30,6 +36,7 @@ export function ProfileView({ name, username, telegramId, verified }: Props) {
   const [error, setError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [filter, setFilter] = useState<Filter>('all')
+  const [expandedOrder, setExpandedOrder] = useState<string | null>(null)
   const photo = getTelegramWebApp()?.initDataUnsafe?.user?.photo_url // display-only hint
 
   useEffect(() => {
@@ -106,16 +113,36 @@ export function ProfileView({ name, username, telegramId, verified }: Props) {
           const date = new Date(order.created_at)
           const dateLabel = Number.isNaN(date.getTime()) ? 'Дата неизвестна' : date.toLocaleDateString('ru-RU')
           return (
-            <div className="order-row glass" key={order.order_number}>
-              <div>
-                <small>{order.game_name ?? '—'} · {dateLabel}</small>
-                <b>{order.product_name ?? 'Товар'}</b>
-                <small>{order.order_number}</small>
-              </div>
-              <div className="order-side">
-                <b>{Number(order.total_stars) || 0} ⭐</b>
-                <span className={'status status-' + order.status}>{STATUS[order.status] ?? order.status}</span>
-              </div>
+            <div className="order-row-wrap" key={order.order_number}>
+              <button
+                type="button"
+                className="order-row glass order-row-button"
+                aria-expanded={expandedOrder === order.order_number}
+                onClick={() => setExpandedOrder(current => current === order.order_number ? null : order.order_number)}
+              >
+                <div className="order-main">
+                  <small>{order.game_name ?? '—'} · {dateLabel}</small>
+                  <b>{order.product_name ?? 'Товар'}</b>
+                  <small>{order.order_number}</small>
+                </div>
+                <div className="order-side">
+                  <b>{Number(order.total_stars) || 0} ⭐</b>
+                  <span className={'status status-' + order.status}>{STATUS[order.status] ?? order.status}</span>
+                  {expandedOrder === order.order_number ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </div>
+              </button>
+              {expandedOrder === order.order_number && (
+                <div className="order-product-details glass">
+                  <div className="order-product-title"><Package size={16} /><b>Информация о товаре</b></div>
+                  <div className="order-detail-line"><span>Игра</span><b>{order.game_name ?? '—'}</b></div>
+                  <div className="order-detail-line"><span>Категория</span><b>{order.product_category_name ?? '—'}</b></div>
+                  <div className="order-detail-line"><span>Название</span><b>{order.product_name ?? '—'}</b></div>
+                  <div className="order-detail-description">{order.product_description ?? order.product_name ?? 'Описание товара не указано.'}</div>
+                  <div className="order-detail-line"><span>Количество</span><b>{Number(order.quantity) || 1}</b></div>
+                  <div className="order-detail-line"><span>Цена за единицу</span><b>{Number(order.unit_price_stars ?? order.total_stars) || 0} ⭐</b></div>
+                  <div className="order-detail-line"><span>Сумма заказа</span><b>{Number(order.line_total_stars ?? order.total_stars) || 0} ⭐</b></div>
+                </div>
+              )}
             </div>
           )
         })}
