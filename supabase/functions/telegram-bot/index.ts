@@ -64,7 +64,7 @@ Deno.serve(async(req:Request)=>{
         p_order_id:order.order_id,
         p_candidate_token:candidateToken
       });
-      const receiptUrl=url.replace(/\\/$/,"")+"/functions/v1/receipt?token="+encodeURIComponent(savedReceipt.token);
+      const receiptUrl=url.replace(/\/+$/,"")+"/functions/v1/receipt?token="+encodeURIComponent(savedReceipt.token);
       const buyerText="Спасибо за покупку! 💙\\n\\nОплата заказа "+order.order_number+" подтверждена.\\nЗаявка передана в обработку — мы пришлём отдельное сообщение, когда пополнение будет выполнено.\\n\\nНиже доступен электронный чек.";
       await api(token,"sendMessage",{
         chat_id:Number(message.chat.id),
