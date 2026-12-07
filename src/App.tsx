@@ -10,6 +10,7 @@ import { useCart } from './lib/cart'
 import { BottomNav, type Tab } from './components/BottomNav'
 import { CartView } from './components/CartView'
 import { ProfileView } from './components/ProfileView'
+import { ReceiptModal } from './components/ReceiptModal'
 
 interface DemoProduct {
   id: string
@@ -37,6 +38,7 @@ export default function App() {
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null)
+  const [receiptOrderNumber, setReceiptOrderNumber] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('home')
   const [telegramId, setTelegramId] = useState<number | null>(null)
   const cart = useCart()
@@ -170,8 +172,12 @@ export default function App() {
       setCheckoutMessage('Заказ ' + result.orderNumber + ' создан. Открой оплату Telegram Stars.')
       if (webApp.openInvoice) {
         webApp.openInvoice(result.invoiceUrl, (status) => {
-          if (status === 'paid') cart.remove(selectedProduct.id)
-          if (status === 'paid') setCheckoutMessage('Оплата заказа ' + result.orderNumber + ' отправлена на подтверждение Telegram. Следи за сообщениями бота.')
+          if (status === 'paid') {
+            cart.remove(selectedProduct.id)
+            setCheckoutMessage('Оплата заказа ' + result.orderNumber + ' подтверждена. Открываем электронный чек…')
+            setSelectedProduct(null)
+            setReceiptOrderNumber(result.orderNumber)
+          }
           else if (status === 'cancelled') setCheckoutMessage('Оплата отменена. Заказ останется неоплаченным.')
           else if (status === 'failed') setCheckoutError('Telegram не смог обработать оплату. Попробуй ещё раз.')
         })
@@ -348,6 +354,8 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ReceiptModal orderNumber={receiptOrderNumber} onClose={() => setReceiptOrderNumber(null)} />
 
       <BottomNav tab={tab} cartCount={cart.items.length} onChange={(next) => { setTab(next); setSelectedCategory(null); setSelectedProduct(null) }} />
       <footer className="bottom-note"><Gamepad2 size={16} /> BLEFF STORE <span>•</span> Больше игры. Меньше ожидания.</footer>
