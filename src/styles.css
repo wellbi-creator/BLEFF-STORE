@@ -478,3 +478,54 @@ body { background: radial-gradient(ellipse at 50% -15%, #15305a 0%, var(--bg2) 3
   .product-copy > b { font-size: 9px; }
   .product-price em { font-size: 5px; }
 }
+
+
+/* BLEFF STORE — clean raised primary buttons */
+.primary-button {
+  min-height: 48px;
+  padding: 13px 18px;
+  border: 1px solid #78bdff70;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #39a0ff 0%, #2185f4 100%);
+  box-shadow:
+    0 4px 12px #1677ed38,
+    0 2px 0 #125fc0,
+    inset 0 1px 0 #ffffff55,
+    inset 0 -1px 0 #0b5ac033;
+  color: #fff;
+  text-shadow: 0 1px 1px #0754a855;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+.primary-button:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    0 6px 16px #1677ed45,
+    0 2px 0 #125fc0,
+    inset 0 1px 0 #ffffff66,
+    inset 0 -1px 0 #0b5ac033;
+}
+.primary-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 2px 7px #1677ed30,
+    0 1px 0 #125fc0,
+    inset 0 1px 0 #ffffff44;
+}
+.primary-button.small {
+  min-height: 0;
+  padding: 9px 12px;
+  box-shadow:
+    0 3px 9px #147cff30,
+    0 1px 0 #125fc0,
+    inset 0 1px 0 #ffffff44;
+}
+.checkout-pay {
+  min-height: 54px;
+  margin-top: 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  gap: 10px;
+}
+.checkout-pay:active:not(:disabled) {
+  transform: translateY(1px);
+}
