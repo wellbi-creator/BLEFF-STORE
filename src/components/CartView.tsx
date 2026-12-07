@@ -15,18 +15,38 @@ interface Props {
 }
 
 export function CartView({ items, total, onRemove, onClear, onReplace, onPay, onCatalog }: Props) {
-  // On open, refresh prices from the server and drop items that can no longer be bought.
+  // Refresh known prices when the cart is opened. Never silently delete a saved item:
+  // a missing row can also mean the catalog RPC is temporarily out of sync.
   useEffect(() => {
     if (!supabase || items.length === 0) return
-    let off = false
-    const games = [...new Set(items.map(i => i.game))]
-    void Promise.all(games.map(g => supabase!.rpc('get_store_products', { p_game_name: g }))).then(results => {
-      if (off || results.some(r => r.error)) return
-      const live = new Map<string, number>()
-      for (const r of results) for (const p of (r.data ?? []) as { id: string; price_stars: number }[]) live.set(p.id, p.price_stars)
-      onReplace(items.filter(i => live.has(i.id)).map(i => ({ ...i, price: live.get(i.id)! })))
-    })
-    return () => { off = true }
+    let cancelled = false
+    const games = [...new Set(items.map(item => item.game))]
+
+    void Promise.all(games.map(game => supabase!.rpc('get_store_products', { p_game_name: game })))
+      .then(results => {
+        if (cancelled || results.some(result => result.error)) return
+
+        const livePrices = new Map<string, number>()
+        for (const result of results) {
+          for (const product of (result.data ?? []) as { id: string; price_stars: number }[]) {
+            if (typeof product.id === 'string' && Number.isFinite(product.price_stars)) {
+              livePrices.set(product.id, product.price_stars)
+            }
+          }
+        }
+
+        const refreshed = items.map(item => {
+          const currentPrice = livePrices.get(item.id)
+          return currentPrice === undefined ? item : { ...item, price: currentPrice }
+        })
+        if (refreshed.some((item, index) => item.price !== items[index]?.price)) onReplace(refreshed)
+      })
+      .catch(() => {
+        // Keep the locally saved cart intact; checkout will validate against the server.
+      })
+
+    return () => { cancelled = true }
+    // Refresh once per CartView mount (the view remounts when the tab is opened).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -40,24 +60,35 @@ export function CartView({ items, total, onRemove, onClear, onReplace, onPay, on
       </motion.section>
     )
   }
+
   return (
     <motion.section className="panel-screen" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="section-heading"><div><span className="eyebrow">BLEFF STORE</span><h2>Корзина</h2></div>
-        <button className="ghost-button" onClick={onClear}><Trash2 size={14} /> Очистить</button></div>
+      <div className="section-heading">
+        <div><span className="eyebrow">BLEFF STORE</span><h2>Корзина</h2></div>
+        <button className="ghost-button" onClick={onClear}><Trash2 size={14} /> Очистить</button>
+      </div>
+
       <div className="cart-list">
         {items.map(item => (
           <div className="cart-row glass" key={item.id}>
-            <div className="cart-thumb">{item.image ? <img src={item.image} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /> : '◆'}</div>
-            <div className="cart-info"><small>{item.game}</small><b>{item.name}</b><span>{item.price} ⭐</span></div>
+            <div className="cart-thumb">
+              {item.image ? <img src={item.image} alt="" onError={event => { event.currentTarget.style.display = 'none' }} /> : '◆'}
+            </div>
+            <div className="cart-info">
+              <small>{item.game}</small>
+              <b>{item.name}</b>
+              <span>{item.price} ⭐</span>
+            </div>
             <div className="cart-actions">
               <button className="primary-button small" onClick={() => onPay(item)}>Оплатить</button>
-              <button className="icon-button" aria-label="Удалить" onClick={() => onRemove(item.id)}><X size={15} /></button>
+              <button className="icon-button" aria-label={`Удалить ${item.name} из корзины`} onClick={() => onRemove(item.id)}><X size={15} /></button>
             </div>
           </div>
         ))}
       </div>
+
       <div className="cart-total glass"><span>Итого</span><b>{total} ⭐</b></div>
-      <p className="cart-note">Каждый товар оплачивается отдельным счётом Telegram Stars: у разных игр разные данные аккаунта. Итоговую цену подтверждает сервер.</p>
+      <p className="cart-note">Каждый товар оплачивается отдельным счётом Telegram Stars. Перед созданием счёта сервер повторно проверяет товар и актуальную цену.</p>
     </motion.section>
   )
 }
