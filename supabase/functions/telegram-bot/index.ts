@@ -59,10 +59,19 @@ Deno.serve(async(req:Request)=>{
         p_telegram_provider_charge_id:payment.provider_payment_charge_id??"",
         p_raw_payment_data:payment
       });
+      const candidateToken=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+      const savedReceipt=await rpc(url,service,"create_or_get_storefront_receipt",{
+        p_order_id:order.order_id,
+        p_candidate_token:candidateToken
+      });
+      const receiptUrl=url.replace(/\\/$/,"")+"/functions/v1/receipt?token="+encodeURIComponent(savedReceipt.token);
+      const buyerText="Спасибо за покупку! 💙\\n\\nОплата заказа "+order.order_number+" подтверждена.\\nЗаявка передана в обработку — мы пришлём отдельное сообщение, когда пополнение будет выполнено.\\n\\nНиже доступен электронный чек.";
+      await api(token,"sendMessage",{
+        chat_id:Number(message.chat.id),
+        text:buyerText,
+        reply_markup:{inline_keyboard:[[{text:"🧾 Открыть мой чек",url:receiptUrl}]]}
+      });
       if(order?.already_paid!==true) {
-        const paidAt=new Date((Number(message.date)||Math.floor(Date.now()/1000))*1000).toISOString();
-        const buyerText="🧾 ЧЕК ОБ ОПЛАТЕ · BLEFF STORE\n\nЗаказ: "+order.order_number+"\nИгра: "+(order.game_name??"—")+"\nТовар: "+order.product_name+"\nСумма: "+order.total_stars+" ⭐\nСпособ оплаты: Telegram Stars\nID транзакции: "+payment.telegram_payment_charge_id+"\nДата: "+paidAt+"\nСтатус: ОПЛАЧЕНО\n\n✅ Заявка передана в обработку. Мы пришлём отдельное сообщение, когда пополнение будет выполнено. 💙";
-        await api(token,"sendMessage",{chat_id:Number(message.chat.id),text:buyerText});
         const adminId=Deno.env.get("ADMIN_TELEGRAM_ID");
         if(adminId) {
           const fields=order.customer_fields??{};
