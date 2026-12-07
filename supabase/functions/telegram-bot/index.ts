@@ -64,13 +64,15 @@ Deno.serve(async(req:Request)=>{
         p_order_id:order.order_id,
         p_candidate_token:candidateToken
       });
-      const receiptUrl=url.replace(/\/+$/,"")+"/functions/v1/receipt?token="+encodeURIComponent(savedReceipt.token);
-      const buyerText="Спасибо за покупку! 💙\\n\\nОплата заказа "+order.order_number+" подтверждена.\\nЗаявка передана в обработку — мы пришлём отдельное сообщение, когда пополнение будет выполнено.\\n\\nНиже доступен электронный чек.";
-      await api(token,"sendMessage",{
-        chat_id:Number(message.chat.id),
-        text:buyerText,
-        reply_markup:{inline_keyboard:[[{text:"🧾 Открыть мой чек",url:receiptUrl}]]}
-      });
+      const buyerText = [
+        "Спасибо за покупку! 💙",
+        "",
+        "Оплата заказа " + order.order_number + " подтверждена.",
+        "Заявка передана в обработку — мы пришлём отдельное сообщение, когда пополнение будет выполнено.",
+        "",
+        "🧾 Электронный чек откроется прямо в BLEFF STORE после возврата в мини-приложение."
+      ].join("\n");
+      await api(token,"sendMessage",{chat_id:Number(message.chat.id),text:buyerText});
       if(order?.already_paid!==true) {
         const adminId=Deno.env.get("ADMIN_TELEGRAM_ID");
         if(adminId) {
